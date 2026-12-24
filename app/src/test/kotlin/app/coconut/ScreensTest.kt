@@ -94,6 +94,8 @@ class ScreensTest {
         assertTrue(ran)
     }
 
+    @Test fun reading() = shot("reading", false, Page.ASSISTANT) { AssistantContent(emptyList(), null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}, app.coconut.llm.SharedPage("Pineapple - Wikipedia", "text")) }
+
     @Test fun assistantDark() = shot("assistant-dark", true, Page.ASSISTANT) { AssistantContent(chat, null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}) }
 
     @Test fun appearance() {

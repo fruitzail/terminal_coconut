@@ -52,18 +52,19 @@ import app.coconut.core.Agent
 import app.coconut.core.Risk
 import app.coconut.core.Target
 import app.coconut.llm.Item
+import app.coconut.llm.SharedPage
 import app.coconut.llm.Status
 
 @Composable
 fun AssistantPage(app: CoconutApp, onNeedModel: () -> Unit) {
     val a = app.assistant
-    AssistantContent(a.items, a.draft, a.busy, app.models.selected != null, app.distro.label, onNeedModel, a::send, a::approve, a::decline, a::stop, a::clear)
+    AssistantContent(a.items, a.draft, a.busy, app.models.selected != null, app.distro.label, onNeedModel, a::send, a::approve, a::decline, a::stop, a::clear, a.page)
 }
 
 @Composable
 fun AssistantContent(
     items: List<Item>, draft: String?, busy: Boolean, hasModel: Boolean, linux: String, onNeedModel: () -> Unit,
-    onSend: (String) -> Unit, onApprove: () -> Unit, onDecline: () -> Unit, onStop: () -> Unit, onClear: () -> Unit,
+    onSend: (String) -> Unit, onApprove: () -> Unit, onDecline: () -> Unit, onStop: () -> Unit, onClear: () -> Unit, page: SharedPage? = null,
 ) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
     val list = rememberLazyListState()
     LaunchedEffect(items.size, draft?.length) { if (items.isNotEmpty()) list.scrollToItem(items.size + 1) }
@@ -71,10 +72,10 @@ fun AssistantContent(
         item {
             Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 LargeTitle("Assistant")
-                if (items.isNotEmpty()) TextButton(onClear) { Text("Clear") }
+                if (items.isNotEmpty() || page != null) TextButton(onClear) { Text(if (page != null) "Done" else "Clear") }
             }
         }
-        if (items.isEmpty()) item { Intro(hasModel, onNeedModel, onSend) }
+        if (page != null) item { Reading(page, items.isEmpty(), hasModel, onNeedModel, onSend) } else if (items.isEmpty()) item { Intro(hasModel, onNeedModel, onSend) }
         itemsIndexed(items) { i, item ->
             when (item) {
                 is Item.User -> Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
@@ -94,6 +95,17 @@ fun AssistantContent(
 @Composable
 private fun Draft(text: String) = Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
     if (text.isEmpty()) LoadingIndicator() else Text(text, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
+private fun Reading(page: SharedPage, fresh: Boolean, hasModel: Boolean, onNeedModel: () -> Unit, onSend: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Group(footer = "Reading only: commands are off while a page is open here. The page stays on this phone.") { Line(page.title, "The first answer takes longest while the model reads") }
+    if (!hasModel) Button(onNeedModel) { Text("Choose a model") } else if (fresh) Group("Ask") {
+        listOf("Summarize this page", "What are the key facts and numbers?", "Explain this simply").forEachIndexed { i, s ->
+            if (i > 0) Divide()
+            Line(s, onClick = { onSend(s) })
+        }
+    }
 }
 
 @Composable

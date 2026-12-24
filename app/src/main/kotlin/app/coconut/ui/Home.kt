@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +42,7 @@ enum class Page(val label: String) { TERMINAL("Terminal"), ASSISTANT("Assistant"
 @Composable
 fun Home(app: CoconutApp) {
     var page by rememberSaveable { mutableStateOf(Page.TERMINAL) }
+    LaunchedEffect(app.assistant.page) { if (app.assistant.page != null) page = Page.ASSISTANT }
     BackHandler(page != Page.TERMINAL) { page = Page.TERMINAL }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.imePadding()) {
@@ -48,6 +50,7 @@ fun Home(app: CoconutApp) {
                 when (page) {
                     Page.TERMINAL -> TerminalPage(app) { output ->
                         page = Page.ASSISTANT
+                        if (app.assistant.page != null) app.assistant.clear()
                         app.assistant.send("Explain this terminal output and what to do next:\n$output")
                     }
                     Page.ASSISTANT -> AssistantPage(app) { page = Page.SETTINGS }

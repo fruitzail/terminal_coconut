@@ -19,6 +19,8 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
+class SharedPage(val title: String, val text: String)
+
 sealed interface Item {
     data class User(val text: String) : Item
     data class Bot(val text: String) : Item
@@ -42,6 +44,15 @@ class Assistant(
         private set
     var draft by mutableStateOf<String?>(null)
         private set
+
+    /** A web page being discussed. While set, replies are only ever text: a page must not be able to suggest commands. */
+    var page by mutableStateOf<SharedPage?>(null)
+        private set
+
+    fun read(shared: SharedPage) {
+        clear()
+        page = shared
+    }
 
     private val history = ArrayList<Pair<String, String>>()
     // The native engine is not thread-safe, so everything but stop() goes through one thread.
@@ -82,6 +93,7 @@ class Assistant(
         items.clear()
         history.clear()
         draft = null
+        page = null
     }
 
     /** Frees the model's memory; it reloads on the next message. */
@@ -108,6 +120,13 @@ class Assistant(
     }
 
     private suspend fun think() {
+        if (page != null) {
+            draft = ""
+            val raw = generate()
+            history.add("assistant" to raw)
+            items.add(Item.Bot(Agent.visible(raw).ifEmpty { "The model gave an empty reply. Try asking another way." }))
+            return
+        }
         repeat(MAX_STEPS) {
             draft = ""
             val raw = generate()
@@ -144,7 +163,7 @@ class Assistant(
 
     private suspend fun generate(): String {
         val path = modelPath() ?: throw IllegalStateException("Download a model in Settings first.")
-        val messages = listOf("system" to systemPrompt()) + trimmed()
+        val messages = listOf("system" to (page?.let { Agent.readerPrompt(it.title, it.text) } ?: systemPrompt())) + trimmed()
         val raw = StringBuilder()
         return withContext(engineThread) {
             if (loadedPath != path) {
@@ -161,7 +180,7 @@ class Assistant(
                     MAX_TOKENS,
                 ) { bytes ->
                     raw.append(String(bytes))
-                    draft = Agent.parse(raw.toString()).text
+                    draft = raw.toString().let { if (page != null) Agent.visible(it) else Agent.parse(it).text }
                 }
                 if (error.isNotEmpty()) throw IllegalStateException(String(error))
             }
@@ -171,7 +190,7 @@ class Assistant(
 
     /** Drops the oldest turns once the conversation nears the context size (about 3 characters a token). */
     private fun trimmed(): List<Pair<String, String>> {
-        var budget = (CONTEXT - MAX_TOKENS) * 3 - 1500
+        var budget = (CONTEXT - MAX_TOKENS) * 3 - if (page != null) 7500 else 1500
         val kept = history.takeLastWhile { budget -= it.second.length; budget > 0 }.ifEmpty { history.takeLast(1) }
         return kept.dropWhile { it.first == "assistant" }
     }
