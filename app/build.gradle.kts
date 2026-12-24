@@ -60,6 +60,6 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("androidx.compose.ui:ui-test-junit4:1.13.1")
-    debugImplementation("androidx.compose.ui:ui-test-manifest:1.13.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4:1.12.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.12.0")
 }

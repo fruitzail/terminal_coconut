@@ -30,10 +30,16 @@ object Agent {
     fun parse(raw: String): Reply {
         val visible = THINK.replace(raw, "")
         val match = FENCE.find(visible) ?: return Reply(visible.trim(), null)
-        val command = match.groupValues[2].trim()
         val target = if (match.groupValues[1] == "android") Target.ANDROID else Target.LINUX
+        // Models trained on desktop guides add this, but the command already runs on the phone.
+        val command = match.groupValues[2].trim().let { if (target == Target.ANDROID) it.removePrefix("adb shell ") else it }
         // Anything after the fence is the model guessing at output it has not seen.
         return Reply(visible.substring(0, match.range.first).trim(), command.ifEmpty { null }?.let { Proposal(target, it) })
+    }
+
+    /** Tabs as column padding, since proportional layouts have no tab stops. */
+    fun expandTabs(text: String) = text.lineSequence().joinToString("\n") { line ->
+        buildString { line.forEach { c -> if (c == '\t') repeat(8 - length % 8) { append(' ') } else append(c) } }
     }
 
     /** Keeps both ends: errors tend to be last, headers first. */

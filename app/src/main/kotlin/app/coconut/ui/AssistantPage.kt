@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.coconut.CoconutApp
+import app.coconut.core.Agent
 import app.coconut.core.Risk
 import app.coconut.core.Target
 import app.coconut.llm.Item
@@ -129,7 +131,7 @@ private fun CommandCard(c: Item.Command, linux: String, last: Boolean, onApprove
 
 @Composable
 private fun Output(c: Item.Command) = Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(12.dp)) {
-    SelectionContainer { Text(c.output.ifEmpty { "No output" }, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp) }
+    SelectionContainer { Text(remember(c.output) { Agent.expandTabs(c.output) }.ifEmpty { "No output" }, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp) }
 }
 
 @Composable

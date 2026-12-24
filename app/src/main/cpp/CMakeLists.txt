@@ -24,5 +24,7 @@ get_property(all_targets DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../../../../third_p
 foreach(t ${all_targets})
   if(t MATCHES "^ggml-cpu-")
     add_dependencies(coconut_llm ${t})
+    # Gradle only packages libraries found in its own output directory.
+    set_target_properties(${t} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
   endif()
 endforeach()

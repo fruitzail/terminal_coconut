@@ -47,6 +47,8 @@ class CoreTest {
     @Test fun parsesReplies() {
         assertEquals(Reply("Checking.", Proposal(Target.LINUX, "df -h")), Agent.parse("<think>hm ```sh\nrm\n```</think>Checking.\n```linux\ndf -h\n```\nOutput: 3GB"))
         assertEquals(Proposal(Target.ANDROID, "getprop"), Agent.parse("```android\ngetprop\n```").proposal)
+        assertEquals("getprop a", Agent.parse("```android\nadb shell getprop a\n```").proposal?.command)
+        assertEquals("1.2G    /sdcard\nx", Agent.expandTabs("1.2G\t/sdcard\nx"))
         assertNull(Agent.parse("Use ```python\nx\n```").proposal)
         assertNull(Agent.parse("```linux\nrm -rf /").proposal, "an unterminated fence must not run")
         assertTrue(Agent.clip("x".repeat(9000)).length < 3100)
