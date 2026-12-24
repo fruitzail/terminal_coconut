@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as CoconutApp
         if (savedInstanceState == null) receive(intent)
-        setContent { CoconutTheme { Home(app) } }
+        setContent { CoconutTheme(wallpaper = app.wallpaper) { Home(app) } }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receive(intent) }

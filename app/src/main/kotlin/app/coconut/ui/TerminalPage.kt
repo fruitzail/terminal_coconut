@@ -1,5 +1,8 @@
 package app.coconut.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -28,18 +31,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -241,12 +241,12 @@ private class ViewClient(private val view: TerminalView, private val look: Look,
 @Composable
 private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Color) {
     val host = LocalView.current
-    @Composable fun key(label: String, name: String = label, armed: Boolean = false, onClick: () -> Unit) = Box(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(if (armed) accent else ink.copy(alpha = 0.09f))
-            .clickable(onClickLabel = name) { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
+    @Composable fun key(label: String, name: String = label, armed: Boolean = false, onClick: () -> Unit) { val source = remember { MutableInteractionSource() }; Box(
+        Modifier.clip(morph(source, 12.dp, 22.dp, armed)).background(if (armed) accent else ink.copy(alpha = 0.09f))
+            .clickable(source, LocalIndication.current, onClickLabel = name) { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
             .widthIn(min = 44.dp).height(44.dp).padding(horizontal = 10.dp),
         Alignment.Center,
-    ) { Text(label, color = if (armed) Color.Black else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(label, color = if (armed) Color.Black else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) } }
     fun code(k: Int) { sessions.view?.handleKeyCode(k, mods.mask); mods.release() }
     fun char(c: Char) { sessions.view?.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, c.code, mods.ctrl, mods.alt); mods.release() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -285,9 +285,15 @@ fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Dist
     LargeTitle("Terminal", Modifier.padding(top = 24.dp))
     Group("Linux", "Runs directly on your phone's processor, with no emulation and no root needed. Kali tools that need raw sockets or Wi-Fi monitor mode still require a rooted phone. Only test systems you have permission to test.") {
         Distro.entries.forEachIndexed { i, d ->
-            if (i > 0) Divide()
             val s = states.getValue(d)
-            Line(d.label, when (s) { is InstallState.Working -> s.step; is InstallState.Failed -> s.reason; InstallState.Ready -> "Installed"; InstallState.Missing -> d.detail }) {
+            Line(d.label, when (s) { is InstallState.Working -> s.step; is InstallState.Failed -> s.reason; InstallState.Ready -> "Installed"; InstallState.Missing -> d.detail },
+                leading = { Badge { Text(d.label.take(1), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } },
+                below = {
+                    if (s is InstallState.Working) {
+                        val bar = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                        if (s.progress == null) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator({ s.progress }, bar)
+                    }
+                }) {
                 when (s) {
                     InstallState.Ready -> Button({ onOpen(d) }) { Text("Open") }
                     InstallState.Missing -> TextButton({ onInstall(d) }) { Text("Install") }
@@ -295,16 +301,12 @@ fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Dist
                     is InstallState.Working -> s.progress?.let { Text("${(it * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            if (s is InstallState.Working) {
-                val bar = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-                if (s.progress == null) LinearWavyProgressIndicator(bar) else LinearWavyProgressIndicator({ s.progress }, bar)
-            }
         }
     }
     if (states.values.any { it == InstallState.Ready }) ToolsGroup(onTool)
     Group("This phone") {
         Line("Android shell", "The phone's own commands") { TextButton(onAndroid) { Text("Open") } }
-        if (root) { Divide(); Line("Root shell", "Full control, no safety net") { TextButton(onRoot) { Text("Open") } } }
+        if (root) { Line("Root shell", "Full control, no safety net") { TextButton(onRoot) { Text("Open") } } }
     }
     Spacer(Modifier.height(8.dp))
 }
@@ -312,7 +314,6 @@ fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Dist
 @Composable
 fun ToolsGroup(onTool: (Tool) -> Unit) = Group("Developer tools", "Opens a terminal and runs the publisher's own installer, so you can see every step.") {
     Tool.entries.forEachIndexed { i, t ->
-        if (i > 0) Divide()
         Line(t.label, t.detail) { TextButton({ onTool(t) }) { Text("Set up") } }
     }
 }

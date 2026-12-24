@@ -51,6 +51,12 @@ class CoconutApp : Application() {
         get() = distroState.value.takeIf { ready(it) } ?: Distro.entries.firstOrNull(::ready) ?: distroState.value
         set(v) { distroState.value = v; prefs.edit().putString("distro", v.name).apply() }
 
+    private val wallpaperState by lazy { mutableStateOf(prefs.getBoolean("wallpaper", true)) }
+    /** Material You colours, where Android offers them. */
+    var wallpaper: Boolean
+        get() = wallpaperState.value
+        set(v) { wallpaperState.value = v; prefs.edit().putBoolean("wallpaper", v).apply() }
+
     private val stayAwakeState by lazy { mutableStateOf(prefs.getBoolean("stayAwake", false)) }
     /** Keeps the processor on with the screen off, so builds and agents do not pause. */
     var stayAwake: Boolean

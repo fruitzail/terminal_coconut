@@ -21,16 +21,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -102,7 +99,6 @@ private fun Reading(page: SharedPage, fresh: Boolean, hasModel: Boolean, onNeedM
     Group(footer = "Reading only: commands are off while a page is open here. The page stays on this phone.") { Line(page.title, "The first answer takes longest while the model reads") }
     if (!hasModel) Button(onNeedModel) { Text("Choose a model") } else if (fresh) Group("Ask") {
         listOf("Summarize this page", "What are the key facts and numbers?", "Explain this simply").forEachIndexed { i, s ->
-            if (i > 0) Divide()
             Line(s, onClick = { onSend(s) })
         }
     }
@@ -113,7 +109,6 @@ private fun Intro(hasModel: Boolean, onNeedModel: () -> Unit, onSend: (String) -
     Text("Ask in plain words. The model runs on this phone, so nothing you type leaves it. You approve commands before they run.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!hasModel) Button(onNeedModel) { Text("Choose a model") } else Group("Try") {
         listOf("What is using my storage?", "Set up Python and write a hello world script", "Show my phone's CPU and memory").forEachIndexed { i, s ->
-            if (i > 0) Divide()
             Line(s, onClick = { onSend(s) })
         }
     }

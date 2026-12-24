@@ -1,5 +1,7 @@
 package app.coconut.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,7 +14,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,12 +28,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +63,7 @@ fun SettingsPage(app: CoconutApp, onTerminal: () -> Unit) {
             return@Column
         }
         LargeTitle("Settings", Modifier.padding(top = 24.dp))
+        if (Build.VERSION.SDK_INT >= 31) Group("App") { Toggle("Wallpaper colors", "Material You. The terminal keeps its own theme", app.wallpaper) { app.wallpaper = !app.wallpaper } }
         Group("Terminal") {
             Line("Appearance", "${app.look.font.label}, ${app.look.palette.name}", onClick = { appearance = true }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -71,7 +71,7 @@ fun SettingsPage(app: CoconutApp, onTerminal: () -> Unit) {
         AccessSection(app)
         Group("Assistant") {
             Toggle("Run read-only commands without asking", "Such as ls, df and cat. Everything else still asks.", app.autoRun) { app.autoRun = !app.autoRun }
-            if (Distro.entries.all(app::ready)) Distro.entries.forEach { d -> Divide(); Choice("Use ${d.label}", null, app.distro == d) { app.distro = d } }
+            if (Distro.entries.all(app::ready)) Distro.entries.forEach { d -> Choice("Use ${d.label}", null, app.distro == d) { app.distro = d } }
         }
         if (app.ready(app.distro)) ToolsGroup { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command); onTerminal() }
         PhoneSection(app)
@@ -80,8 +80,10 @@ fun SettingsPage(app: CoconutApp, onTerminal: () -> Unit) {
 }
 
 @Composable
-private fun Choice(title: String, detail: String?, on: Boolean, onClick: () -> Unit) =
-    Box(Modifier.selectable(on, role = Role.RadioButton, onClick = onClick)) { Line(title, detail) { RadioButton(on, null) } }
+private fun Choice(title: String, detail: String?, on: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Line(title, detail, source = source, action = Modifier.selectable(on, source, LocalIndication.current, role = Role.RadioButton, onClick = onClick), on = on) { RadioButton(on, null) }
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -97,20 +99,17 @@ private fun ModelSection(app: CoconutApp) {
     }
     Group("Model", models.error ?: "Models are downloaded from Hugging Face once, then work offline.") {
         models.all().forEachIndexed { i, m ->
-            if (i > 0) Divide()
             val progress = models.progress[m.file]
             val detail = "${m.detail}, ${"%.1f".format(m.megabytes / 1000f)} GB" + if (m.file == best) ". Recommended for this phone" else ""
-            if (m.file in models.installed) Box(Modifier.selectable(models.selected == m.file, role = Role.RadioButton) { models.select(m.file) }) {
-                Line(m.name, detail) {
-                    RadioButton(models.selected == m.file, null)
-                    IconButton({ app.assistant.unload(); models.delete(m.file) }, enabled = !app.assistant.busy) { Icon(Icons.Default.Delete, "Delete ${m.name}") }
-                }
-            } else Line(m.name, detail) {
+            val source = remember(m.file) { MutableInteractionSource() }
+            val on = models.selected == m.file
+            if (m.file in models.installed) Line(m.name, detail, source = source, action = Modifier.selectable(on, source, LocalIndication.current, role = Role.RadioButton) { models.select(m.file) }, on = on) {
+                RadioButton(on, null)
+                IconButton({ app.assistant.unload(); models.delete(m.file) }, enabled = !app.assistant.busy) { Icon(Icons.Default.Delete, "Delete ${m.name}") }
+            } else Line(m.name, detail, below = { if (progress != null) LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) }) {
                 if (progress == null) TextButton({ app.background { models.download(m) } }) { Text("Get") } else Text("${(progress * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (progress != null) LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
         }
-        Divide()
         Line("Import a GGUF file", "From this phone's storage", onClick = { pick.launch(arrayOf("*/*")) })
     }
 }
@@ -125,7 +124,6 @@ private fun AccessSection(app: CoconutApp) {
     }
     Group("Phone access", hint) {
         Access.entries.filter { it != Access.ROOT || shell.rootAvailable }.forEachIndexed { i, a ->
-            if (i > 0) Divide()
             Choice(a.label, a.detail, app.access == a) { app.access = a; if (a == Access.SHIZUKU && !shell.shizukuGranted()) shell.requestShizuku() }
         }
     }
@@ -143,10 +141,8 @@ private fun PhoneSection(app: CoconutApp) {
         Line("File access", if (storage) "Your files appear in /sdcard" else "Let terminals read and write your files") {
             if (!storage) TextButton({ ask.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)) }) { Text("Allow") }
         }
-        Divide()
         Toggle("Keep working with screen off", "For long builds and agents. Uses more battery", app.stayAwake) { app.stayAwake = !app.stayAwake }
-        if (Build.VERSION.SDK_INT >= 31) { Divide(); ProcessLimit(app) }
-        Divide()
+        if (Build.VERSION.SDK_INT >= 31) { ProcessLimit(app) }
         Line("Background use", if (unrestricted) "Terminals keep running in the background" else "Android may close terminals to save battery") {
             if (!unrestricted) TextButton({ battery.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text("Change") }
         }
@@ -182,7 +178,6 @@ private fun LinuxSection(app: CoconutApp) {
     val installed = Distro.entries.filter { app.linuxes.getValue(it).state == InstallState.Ready }
     if (installed.isNotEmpty()) Group("Linux storage") {
         installed.forEachIndexed { i, d ->
-            if (i > 0) Divide()
             Line(d.label, "Deletes its files and installed packages") { TextButton({ removing = d }) { Text("Remove", color = MaterialTheme.colorScheme.error) } }
         }
     }

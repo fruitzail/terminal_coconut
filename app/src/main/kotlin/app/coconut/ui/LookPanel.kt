@@ -1,5 +1,7 @@
 package app.coconut.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,9 +21,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,21 +52,19 @@ fun LookPanel(look: Look) = Column(verticalArrangement = Arrangement.spacedBy(24
     Fonts(look)
     Themes(look)
     Group("Text and cursor") {
-        Line("Text size", trailing = { Text("${look.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) })
-        Slider(look.size.toFloat(), { look.chooseSize(it.toInt()) }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = "Text size" }, valueRange = Look.SIZES.first.toFloat()..Look.SIZES.last.toFloat())
-        Divide()
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
-            CursorShape.entries.forEachIndexed { i, c -> SegmentedButton(look.cursor == c, { look.chooseCursor(c) }, SegmentedButtonDefaults.itemShape(i, CursorShape.entries.size)) { Text(c.label) } }
-        }
-        Divide(); Toggle("Blinking cursor", null, look.blink) { look.toggleBlink() }
-        Divide(); Toggle("Extra keys", "Esc, Tab, Ctrl and arrows above the keyboard", look.extraKeys) { look.toggleKeys() }
-        Divide(); Toggle("Keep screen on", "While a terminal is open", look.keepAwake) { look.toggleAwake() }
+        Line("Text size", trailing = { Text("${look.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }, below = { Slider(look.size.toFloat(), { look.chooseSize(it.toInt()) }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = "Text size" }, valueRange = Look.SIZES.first.toFloat()..Look.SIZES.last.toFloat()) })
+        Segment { Box(Modifier.fillMaxWidth().padding(12.dp), Alignment.Center) { Connected(CursorShape.entries, look.cursor, { it.label }, onSelect = look::chooseCursor) } }
+        Toggle("Blinking cursor", null, look.blink) { look.toggleBlink() }
+        Toggle("Extra keys", "Esc, Tab, Ctrl and arrows above the keyboard", look.extraKeys) { look.toggleKeys() }
+        Toggle("Keep screen on", "While a terminal is open", look.keepAwake) { look.toggleAwake() }
     }
 }
 
 @Composable
-fun Toggle(title: String, detail: String?, on: Boolean, onChange: () -> Unit) =
-    Box(Modifier.toggleable(on, role = Role.Switch) { onChange() }) { Line(title, detail) { Switch(on, null) } }
+fun Toggle(title: String, detail: String?, on: Boolean, onChange: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Line(title, detail, source = source, action = Modifier.toggleable(on, source, LocalIndication.current, role = Role.Switch) { onChange() }) { Switch(on, null) }
+}
 
 @Composable
 private fun Preview(look: Look) {
@@ -96,13 +93,13 @@ private fun Fonts(look: Look) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) failed = !look.importFont(uri) }
     Group("Font", if (failed) "That file is not a font Android can read. Choose a .ttf or .otf file." else null) {
         TermFont.entries.filter { it != TermFont.CUSTOM || look.hasCustomFont }.forEach { f ->
-            Box(Modifier.selectable(look.font == f, role = Role.RadioButton) { look.chooseFont(f) }) {
+            val source = remember(f) { MutableInteractionSource() }
+            Segment(source, Modifier.selectable(look.font == f, source, LocalIndication.current, role = Role.RadioButton) { look.chooseFont(f) }, look.font == f) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(f.label, fontFamily = remember(f, look.fontVersion) { FontFamily(look.typeface(f)) }, fontSize = 17.sp)
                     if (look.font == f) Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
                 }
             }
-            Divide()
         }
         Line("Add your own font", "A .ttf or .otf file", onClick = { pick.launch(arrayOf("font/*", "application/x-font-ttf", "application/octet-stream")) })
     }
