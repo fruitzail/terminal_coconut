@@ -8,10 +8,10 @@ data class Reply(val text: String, val proposal: Proposal?)
 
 /** The contract between the app and a small local model: at most one fenced command per turn. */
 object Agent {
-    fun systemPrompt(androidAccess: String) = """
+    fun systemPrompt(linux: String, androidAccess: String) = """
         You are Coconut, an assistant inside a terminal on an Android phone.
         You can propose one shell command per reply. The user sees it and decides whether it runs.
-        To run in the Ubuntu environment, write exactly:
+        To run in $linux, write exactly:
         ```linux
         command
         ```

@@ -1,0 +1,42 @@
+package app.coconut.shell
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+class ImageSource(val url: String, val sha256: String, val token: String? = null)
+
+/** Finds the root filesystem of a single-layer official image. The layer's digest doubles as its checksum. */
+object DockerHub {
+    suspend fun rootfs(repo: String): ImageSource = withContext(Dispatchers.IO) {
+        val token = JSONObject(get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull")).getString("token")
+        val base = "https://registry-1.docker.io/v2/$repo"
+        val platforms = JSONObject(get("$base/manifests/latest", token)).getJSONArray("manifests")
+        val arm64 = (0 until platforms.length()).map(platforms::getJSONObject)
+            .firstOrNull { it.getJSONObject("platform").getString("architecture") == "arm64" } ?: throw IOException("No arm64 image is published")
+        val layers = JSONObject(get("$base/manifests/${arm64.getString("digest")}", token)).getJSONArray("layers")
+        if (layers.length() != 1) throw IOException("The image layout has changed. Update Coconut.")
+        val digest = layers.getJSONObject(0).getString("digest")
+        ImageSource("$base/blobs/$digest", digest.removePrefix("sha256:"), token)
+    }
+
+    private fun get(url: String, token: String? = null): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 20_000
+        conn.readTimeout = 20_000
+        conn.setRequestProperty("Accept", TYPES)
+        token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
+        try {
+            if (conn.responseCode != 200) throw IOException("The image server answered ${conn.responseCode}")
+            return conn.inputStream.reader().readText()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private const val TYPES = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, " +
+        "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/json"
+}

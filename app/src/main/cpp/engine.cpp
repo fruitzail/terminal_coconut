@@ -14,8 +14,8 @@ static size_t complete_utf8(const std::string & s) {
     return s.size();
 }
 
-Engine * Engine::load(const std::string & path, int n_ctx, int n_threads, std::string & error) {
-    static const bool ready = [] { llama_backend_init(); return true; }();
+Engine * Engine::load(const std::string & backends, const std::string & path, int n_ctx, int n_threads, std::string & error) {
+    static const bool ready = [&] { ggml_backend_load_all_from_path(backends.c_str()); llama_backend_init(); return true; }();
     (void) ready;
     auto * e = new Engine();
     auto mp = llama_model_default_params();

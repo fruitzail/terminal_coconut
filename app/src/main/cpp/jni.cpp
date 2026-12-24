@@ -14,9 +14,9 @@ static jbyteArray bytes(JNIEnv * env, const std::string & s) {
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_app_coconut_llm_NativeLlm_load(JNIEnv * env, jobject, jbyteArray path, jint n_ctx, jint n_threads) {
+Java_app_coconut_llm_NativeLlm_load(JNIEnv * env, jobject, jbyteArray backends, jbyteArray path, jint n_ctx, jint n_threads) {
     std::string error;
-    Engine * e = Engine::load(bytes(env, path), n_ctx, n_threads, error);
+    Engine * e = Engine::load(bytes(env, backends), bytes(env, path), n_ctx, n_threads, error);
     if (!e) env->ThrowNew(env->FindClass("java/io/IOException"), error.c_str());
     return reinterpret_cast<jlong>(e);
 }

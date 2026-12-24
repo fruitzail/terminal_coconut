@@ -60,7 +60,15 @@ class CoreTest {
             .forEach { assertEquals(Risk.DESTRUCTIVE, RiskPolicy.classify(it), it) }
     }
 
+    @Test fun links() {
+        assertEquals(listOf("https://b.dev/x?a=1&b=2#c", "https://en.wikipedia.org/wiki/A_(b)", "https://a.com/p"),
+            Links.find("go (https://a.com/p). see https://en.wikipedia.org/wiki/A_(b), then \u2502https://b.dev/x?a=1&b=2#c\u2502"))
+        assertFalse(Links.isWeb("intent://x")); assertFalse(Links.isWeb("file:///etc/passwd")); assertTrue(Links.isWeb("http://localhost:8080/cb"))
+    }
+
     @Test fun proot() {
+        assertEquals("--login", ProotCommand("/n", "/r", "/t", listOf()).interactive().last())
+        assertEquals("claude; exec /bin/bash --login", ProotCommand("/n", "/r", "/t", listOf()).interactive("claude").last())
         val a = ProotCommand("/n", "/r", "/t", listOf("/sdcard")).run("echo 'a b'; id")
         assertEquals("/n/libproot.so", a.first()); assertEquals("echo 'a b'; id", a.last())
         assertTrue(a.windowed(2).contains(listOf("-b", "/sdcard")))

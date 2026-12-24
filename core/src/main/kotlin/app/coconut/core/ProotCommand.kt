@@ -5,10 +5,11 @@ class ProotCommand(private val nativeDir: String, private val rootfs: String, pr
     val environment = listOf(
         "PROOT_LOADER=$nativeDir/libproot-loader.so",
         "PROOT_TMP_DIR=$tmp",
-        "LD_LIBRARY_PATH=$nativeDir",
     )
 
-    fun interactive() = base() + listOf("/bin/bash", "--login")
+    /** A login shell, optionally running [first] before handing over the prompt. */
+    fun interactive(first: String? = null) =
+        base() + if (first == null) listOf("/bin/bash", "--login") else listOf("/bin/bash", "-lc", "$first; exec /bin/bash --login")
 
     fun run(command: String) = base() + listOf("/bin/bash", "-lc", command)
 

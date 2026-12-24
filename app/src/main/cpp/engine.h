@@ -9,7 +9,7 @@
 /** One loaded model with a single conversation. Not thread-safe except for stop(). */
 class Engine {
 public:
-    static Engine * load(const std::string & path, int n_ctx, int n_threads, std::string & error);
+    static Engine * load(const std::string & backends, const std::string & path, int n_ctx, int n_threads, std::string & error);
     ~Engine();
 
     /** Generates a reply to (role, content) messages. Returns an error message, or empty on success. */
