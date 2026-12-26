@@ -4,7 +4,7 @@ font pango:DejaVu Sans Mono 10
 # Not xterm: it can stop at /dev/tty, which a program without a terminal of its own cannot open here.
 set $term urxvt -fn 'xft:DejaVu Sans Mono:size=11' -letsp -1 -bg '#0d1e24' -fg '#dfe9e6' --color4 '#6ea8fe' --color12 '#9cc4ff' +sb -b 6
 exec --no-startup-id feh --no-fehbg --bg-fill /usr/local/share/coconut/desktop/coconut.jpg
-exec $term -e bash -lc '/usr/local/share/coconut/bin/i3-help; exec zsh -l'
+exec $term -e bash -lc '/usr/local/share/coconut/bin/i3-help; command -v zsh >/dev/null && exec zsh -l; exec bash -l'
 bindsym $mod+Return exec $term
 bindsym $mod+d exec --no-startup-id rofi -show drun
 bindsym $mod+q kill

@@ -20,9 +20,13 @@ case $kind in
   i3) go="i3 -c $me/desktop/i3" ; [ -f ~/.config/i3/config ] && go=i3 ;;
   *) exit 2 ;;
 esac
-# Only defaults: whatever is changed in the desktop itself wins. Kali and Parrot bring their own look.
+# Only defaults: whatever is changed in the desktop itself wins. Kali brings its own look.
 . /etc/os-release
-case $kind$ID in xfcekali|xfceparrot) ;; *) export XDG_CONFIG_DIRS=$me/desktop/xdg:/etc/xdg:/usr/share ;; esac
+case $kind$ID in xfcekali) ;; *)
+  export XDG_CONFIG_DIRS=$me/desktop/xdg:/etc/xdg:/usr/share
+  # Arch has no Arc.
+  [ -d /usr/share/themes/Arc-Dark ] || XDG_CONFIG_DIRS=$me/desktop/xdg-materia:$XDG_CONFIG_DIRS ;;
+esac
 set -m; dbus-run-session -- $go & s=$!; set +m
 { cat >/dev/null; kill $$; } <&0 &
 wait -n $x $s

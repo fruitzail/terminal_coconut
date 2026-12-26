@@ -33,7 +33,7 @@ for n in "$@"; do case $n in
   screen) want+=($(pick 'tigervnc-standalone-server dbus-x11 dbus-daemon x11-xserver-utils shared-mime-info xdg-utils fonts-dejavu-core fonts-noto-color-emoji' 'tigervnc dbus shared-mime-info xdg-utils xorg-xrdb xorg-xsetroot ttf-dejavu noto-fonts-emoji')) ;;
   xfce)
     want+=($(pick 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd thunar mousepad ristretto' 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd mousepad ristretto'))
-    case $ID in kali) want+=(kali-themes desktop-base qterminal xfce4-cpugraph-plugin xfce4-genmon-plugin xfce4-pulseaudio-plugin xfce4-power-manager-plugins) ;; parrot) want+=(parrot-themes) ;; *) want+=(papirus-icon-theme $(pick 'arc-theme' 'arc-gtk-theme')) ;; esac ;;
+    case $ID in kali) want+=(kali-themes desktop-base qterminal xfce4-cpugraph-plugin xfce4-genmon-plugin xfce4-pulseaudio-plugin xfce4-power-manager-plugins) ;; *) want+=(papirus-icon-theme $(pick '?arc-theme' materia-gtk-theme)) ;; esac ;;
   lxqt) want+=($(pick 'lxqt-core lxqt-themes openbox qterminal pcmanfm-qt breeze-icon-theme papirus-icon-theme ?qt6-svg-plugins ?libqt5svg5' 'lxqt openbox breeze-icons papirus-icon-theme')) ;;
   i3) want+=($(pick 'i3-wm i3status suckless-tools rxvt-unicode feh rofi' 'i3-wm i3status dmenu rxvt-unicode feh rofi') $(about)) ;;
   show) want+=($(about) btop cmatrix) ;;
