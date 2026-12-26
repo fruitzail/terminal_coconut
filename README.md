@@ -16,7 +16,7 @@ Only test systems that are yours or that you were asked to test.
 
 ## Build
 
-    git clone --recurse-submodules <repo>
+    git clone --recurse-submodules https://github.com/fruitzail/terminal_coconut
     export ANDROID_HOME=/path/to/sdk      # platform 37.0, NDK 29.0.14206865, CMake 3.31.6
     ./gradlew :app:assembleRelease
 
