@@ -1,0 +1,40 @@
+#!/bin/bash
+# Keeps and brings back the files of a git project, without touching its branch, index or ignored files.
+set -euo pipefail
+git() { command git -c safe.directory='*' -c user.name=Coconut -c user.email=coconut@localhost "$@"; }
+top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo 'Checkpoints need a git project. Run git init here first.' >&2; exit 1; }
+cd "$top"
+index=$(mktemp); trap 'rm -f "$index"' EXIT
+all() { git for-each-ref --sort=-refname --format="$1" refs/coconut/; }
+snap() { # Prints the tree of everything here now.
+  local real; real=$(git rev-parse --git-path index)
+  # Starting from the real index saves reading every file again.
+  if [ -f "$real" ]; then cp "$real" "$index"; else rm -f "$index"; fi
+  GIT_INDEX_FILE=$index git add -A . >/dev/null 2>&1 || return 1
+  GIT_INDEX_FILE=$index git write-tree
+}
+save() {
+  local tree last commit; tree=$(snap); last=$(all '%(objectname)' | sed -n 1p)
+  if [ -n "$last" ] && [ "$(git rev-parse "$last^{tree}")" = "$tree" ]; then return 0; fi
+  commit=$(git commit-tree "$tree" -m "${1:-checkpoint}")
+  git update-ref "refs/coconut/$(date +%s%N)" "$commit"
+  all '%(refname)' | sed 1,50d | while read -r r; do git update-ref -d "$r"; done
+}
+case ${1:-save} in
+  save) save "${2:-by hand}"; echo 'Kept.' ;;
+  list) n=0; all '%(creatordate:relative)%09%(contents:subject)' | while IFS=$'\t' read -r when what; do n=$((n + 1)); printf '%s\t%s\t%s\n' $n "$when" "$what"; done ;;
+  back)
+    [[ ${2:-} =~ ^[0-9]+$ ]] || { echo 'Usage: checkpoint back NUMBER, from checkpoint list' >&2; exit 1; }
+    want=$(all '%(objectname)' | sed -n "$2p"); [ -n "$want" ] || { echo 'There is no such checkpoint.' >&2; exit 1; }
+    now=$(snap); save 'before going back'
+    git diff-tree -r -z --no-renames --name-only --diff-filter=D "$now" "$want^{tree}" | while IFS= read -r -d '' f; do
+      # A folder that is itself a git project is left alone.
+      [ -d "$f" ] && [ ! -L "$f" ] && continue
+      rm -f -- "$f"; d=$(dirname -- "$f"); [ "$d" = . ] || rmdir -p --ignore-fail-on-non-empty -- "$d" 2>/dev/null || true
+    done
+    GIT_INDEX_FILE=$index git read-tree "$want"; GIT_INDEX_FILE=$index git checkout-index -a -f
+    echo 'Back. What was here is now checkpoint 1.' ;;
+  *) echo 'checkpoint            keep the files as they are now
+checkpoint list       what was kept, newest first
+checkpoint back 2     bring number 2 back' ;;
+esac

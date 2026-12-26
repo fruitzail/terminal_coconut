@@ -1,5 +1,14 @@
 package app.coconut.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import app.coconut.llm.Freedom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,26 +62,28 @@ import app.coconut.llm.SharedPage
 import app.coconut.llm.Status
 
 @Composable
-fun AssistantPage(app: CoconutApp, onNeedModel: () -> Unit) {
+fun AssistantPage(app: CoconutApp, onBack: () -> Unit, onNeedModel: () -> Unit) {
     val a = app.assistant
-    AssistantContent(a.items, a.draft, a.busy, app.models.selected != null, app.distro.label, onNeedModel, a::send, a::approve, a::decline, a::stop, a::clear, a.page)
+    AssistantContent(a.items, a.draft, a.busy, app.canThink, app.distro.label, onNeedModel, a::send, a::approve, a::decline, a::stop, a::clear, a.page, onBack,
+        app.freedom, { app.freedom = it }, app.remote()?.let { "${it.maker.label}, ${it.model.substringAfterLast('/')}" } ?: app.models.selected?.let { f -> app.models.all().find { it.file == f }?.name + ", on this phone" }.orEmpty(), app.remote() == null, a.waiting) { a.waiting = null }
 }
 
 @Composable
 fun AssistantContent(
     items: List<Item>, draft: String?, busy: Boolean, hasModel: Boolean, linux: String, onNeedModel: () -> Unit,
     onSend: (String) -> Unit, onApprove: () -> Unit, onDecline: () -> Unit, onStop: () -> Unit, onClear: () -> Unit, page: SharedPage? = null,
-) = Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    onBack: () -> Unit = {}, freedom: Freedom = Freedom.ASK, onFreedom: (Freedom) -> Unit = {}, who: String = "", here: Boolean = true, waiting: String? = null, onWaiting: () -> Unit = {},
+) = Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
     val list = rememberLazyListState()
     LaunchedEffect(items.size, draft?.length) { if (items.isNotEmpty()) list.scrollToItem(items.size + 1) }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                LargeTitle("Assistant")
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to the terminal") }; LargeTitle("Assistant") }
                 if (items.isNotEmpty() || page != null) TextButton(onClear) { Text(if (page != null) "Done" else "Clear") }
             }
         }
-        if (page != null) item { Reading(page, items.isEmpty(), hasModel, onNeedModel, onSend) } else if (items.isEmpty()) item { Intro(hasModel, onNeedModel, onSend) }
+        if (page != null) item { Reading(page, items.isEmpty(), hasModel, here, onNeedModel, onSend) } else if (items.isEmpty()) item { Intro(hasModel, here, freedom, onNeedModel, onSend) }
         itemsIndexed(items) { i, item ->
             when (item) {
                 is Item.User -> Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
@@ -85,7 +96,7 @@ fun AssistantContent(
         }
         item { if (draft != null) Draft(draft) }
     }
-    if (hasModel) Composer(busy, onSend, onStop)
+    if (hasModel) Composer(busy, onSend, onStop, waiting, onWaiting, freedom.takeIf { page == null }, onFreedom, who, onNeedModel)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -95,8 +106,8 @@ private fun Draft(text: String) = Row(Modifier.padding(bottom = 12.dp), Arrangem
 }
 
 @Composable
-private fun Reading(page: SharedPage, fresh: Boolean, hasModel: Boolean, onNeedModel: () -> Unit, onSend: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    Group(footer = "Reading only: commands are off while a page is open here. The page stays on this phone.") { Line(page.title, "The first answer takes longest while the model reads") }
+private fun Reading(page: SharedPage, fresh: Boolean, hasModel: Boolean, here: Boolean, onNeedModel: () -> Unit, onSend: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Group(footer = "Reading only: commands are off while a page is open here. " + if (here) "The page stays on this phone." else "Asking sends the page to the service you chose.") { Line(page.title, "The first answer takes longest while the model reads") }
     if (!hasModel) Button(onNeedModel) { Text("Choose a model") } else if (fresh) Group("Ask") {
         listOf("Summarize this page", "What are the key facts and numbers?", "Explain this simply").forEachIndexed { i, s ->
             Line(s, onClick = { onSend(s) })
@@ -105,12 +116,14 @@ private fun Reading(page: SharedPage, fresh: Boolean, hasModel: Boolean, onNeedM
 }
 
 @Composable
-private fun Intro(hasModel: Boolean, onNeedModel: () -> Unit, onSend: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-    Text("Ask in plain words. The model runs on this phone, so nothing you type leaves it. You approve commands before they run.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (!hasModel) Button(onNeedModel) { Text("Choose a model") } else Group("Try") {
-        listOf("What is using my storage?", "Set up Python and write a hello world script", "Show my phone's CPU and memory").forEachIndexed { i, s ->
-            Line(s, onClick = { onSend(s) })
-        }
+private fun Intro(hasModel: Boolean, here: Boolean, freedom: Freedom, onNeedModel: () -> Unit, onSend: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Text(listOf(
+        "Ask in plain words, or describe a task.",
+        if (!hasModel) "It can use a model on this phone, or your own key for Claude, OpenAI, Gemini, Groq and others." else if (here) "The model runs on this phone, so nothing you type leaves it." else "What you type and what its commands print are sent to the service you chose.",
+        when (freedom) { Freedom.ASK -> "You approve every command."; Freedom.READ -> "Commands that only look run at once. You approve the rest."; Freedom.FULL -> "It has full access: commands run without asking you." },
+    ).joinToString(" "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!hasModel) Button(onNeedModel) { Text("Set up the assistant") } else Group("Try") {
+        listOf("Which devices are on my Wi-Fi, and what do they offer?", "Check this Linux for weak settings and explain each", "Set up Python and write a port scanner I can learn from", "What is using my storage?").forEach { s -> Line(s, onClick = { onSend(s) }) }
     }
 }
 
@@ -125,7 +138,7 @@ private fun CommandCard(c: Item.Command, linux: String, last: Boolean, onApprove
             if (c.status == Status.DONE) Output(c)
             when (c.status) {
                 Status.WAITING -> if (last) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onApprove, colors = if (danger) ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, if (MaterialTheme.colorScheme.background == Color.Black) Color.Black else Color.White) else ButtonDefaults.buttonColors()) { Text(if (danger) "Run anyway" else "Run") }
+                    Button(onApprove, colors = if (danger) ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors()) { Text(if (danger) "Run anyway" else "Run") }
                     TextButton(onDecline) { Text("Don't run") }
                 }
                 Status.RUNNING -> Text("Running…", color = MaterialTheme.colorScheme.primary)
@@ -142,8 +155,18 @@ private fun Output(c: Item.Command) = Box(Modifier.fillMaxWidth().clip(RoundedCo
 }
 
 @Composable
-private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit) {
+private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, waiting: String?, onWaiting: () -> Unit, freedom: Freedom?, onFreedom: (Freedom) -> Unit, who: String, onModel: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(waiting) { if (waiting != null) { text = waiting; onWaiting() } }
+    // Always in sight, because it decides what the next message can do.
+    if (freedom != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+        var choosing by remember { mutableStateOf(false) }
+        Box {
+            AssistChip({ choosing = true }, { Text(freedom.label) }, colors = if (freedom == Freedom.FULL) AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) else AssistChipDefaults.assistChipColors(), shape = CircleShape)
+            DropdownMenu(choosing, { choosing = false }, shape = MaterialTheme.shapes.large) { Freedom.entries.forEach { f -> DropdownMenuItem({ Column(Modifier.padding(vertical = 6.dp)) { Text(f.label); Text(f.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }, { choosing = false; onFreedom(f) }) } }
+        }
+        AssistChip(onModel, { Text(who, maxLines = 1) }, shape = CircleShape)
+    }
     Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         TextField(
             text, { text = it }, Modifier.weight(1f), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),

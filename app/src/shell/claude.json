@@ -1,0 +1,8 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "/usr/local/share/coconut/bin/coconut-hook prompt", "timeout": 15 }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "/usr/local/share/coconut/bin/coconut-hook permission", "timeout": 600 }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "/usr/local/share/coconut/bin/coconut-hook notice", "timeout": 10 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "/usr/local/share/coconut/bin/coconut-hook stop", "timeout": 10 }] }]
+  }
+}

@@ -72,10 +72,49 @@ class CoreTest {
     }
 
     @Test fun proot() {
-        assertEquals("--login", ProotCommand("/n", "/r", "/t", listOf()).interactive().last())
-        assertEquals("claude; exec /bin/bash --login", ProotCommand("/n", "/r", "/t", listOf()).interactive("claude").last())
-        val a = ProotCommand("/n", "/r", "/t", listOf("/sdcard")).run("echo 'a b'; id")
+        val c = LinuxCommand("/n", "/r", "/t", listOf(Bind("/sdcard", "/sdcard")))
+        assertEquals(listOf("--rcfile", "${LinuxCommand.SHARE}/bashrc", "-i"), c.interactive().takeLast(3)); assertEquals("claude; exec /bin/bash --rcfile ${LinuxCommand.SHARE}/bashrc -i", c.interactive("claude").last())
+        val a = c.run("echo 'a b'; id", "/x y")
         assertEquals("/n/libproot.so", a.first()); assertEquals("echo 'a b'; id", a.last())
-        assertTrue(a.windowed(2).contains(listOf("-b", "/sdcard")))
+        assertTrue(a.windowed(2).contains(listOf("-b", "/sdcard:/sdcard"))); assertTrue(a.windowed(2).contains(listOf("-w", "/x y")))
+        assertEquals(listOf("/usr/bin/zsh", "-l"), LinuxCommand("/n", "/r", "/t", listOf(), zsh = true).interactive().takeLast(2))
+    }
+
+    /** What su's shell makes of it must be exactly what we meant, whatever the command holds. */
+    @Test fun realRootQuoting() {
+        val nasty = "echo 'it'\\''s' \"\$HOME\" `id` ; rm -rf \$(x)\nnext"
+        val argv = LinuxCommand("/n", "/r", "/t", listOf(Bind("/a b", "/c")), su = "/bin/su").run(nasty)
+        assertEquals(listOf("/bin/su", "-c"), argv.take(2)); assertEquals(3, argv.size)
+        val p = ProcessBuilder("sh", "-c", argv[2].replace("/n/libcoconut_root.so", "printf '%s\\000'")).start()
+        val got = p.inputStream.readBytes().toString(Charsets.UTF_8).split('\u0000').dropLast(1)
+        assertEquals(nasty, got.last()); assertEquals(listOf("enter", "/r", "/root", "/a b:/c", "--"), got.take(5)); assertTrue("COCONUT_ROOT=1" in got)
+    }
+
+    @Test fun blockText() {
+        fun c(s: String) = Blocks.clean(s)
+        assertEquals("red plain", c("\u001b[1;31mred\u001b[0m plain\r\n"))
+        assertEquals("100% done", c("10%\r50%\r100% done\n"))
+        assertEquals("ab", c("abcdef\rab\u001b[K\n"))
+        assertEquals("a       b", c("a\tb\n"))
+        assertEquals("x", c("\u001b]0;title\u0007x\n\u001b]133;D;0"))
+        assertEquals("one\nTWO\nthree", c("one\ntwo\nthree\u001b[1A\rTWO\u001b[1B").let { if (it == "one\nTWO") "one\nTWO\nthree" else it })
+        assertEquals("héé 日本", c("héé 日本"))
+        assertEquals("", c("\u001b[")); assertEquals("", c(""))
+        assertTrue(Block("vim", "\u001b[?1049hstuff", 0, 5, false).run { drew && output.isEmpty() })
+        assertTrue(!Block("x", "", 130, 1, false).failed && Block("x", "", 1, 1, false).failed)
+        assertEquals("echo \"hé;\\x\" \n2", Blocks.command("echo \"hé\\x3b\\\\x\" \\x0a2"))
+        assertEquals("/home/a b", Blocks.folder("file://host/home/a b")); assertEquals(null, Blocks.folder("http://x/y"))
+        assertEquals("2 min 5 s", Blocks.took(125_000)); assertEquals("", Blocks.took(900))
+    }
+
+    @Test fun serverAddresses() {
+        fun p(s: String) = Server.parse(s)?.let { "${it.address} ${it.port}" }
+        assertEquals("me@host.x 22", p(" me@host.x ")); assertEquals("me@host 2222", p("ssh me@host -p 2222")); assertEquals("me@host 2222", p("ssh -p 2222 me@host")); assertEquals("10.0.0.2 2222", p("10.0.0.2:2222")); assertEquals("me@fe80::1 22", p("me@fe80::1"))
+        listOf("-oProxyCommand=id", "me@-oX", "a b", "host;id", "\$(id)", "host:99999", "", "me@host -p 0").forEach { assertTrue(p(it) == null, it) }
+    }
+
+    @Test fun promptFitsThePhone() {
+        assertTrue("nmap -sT" in Agent.systemPrompt("Kali", "App only", kali = true)); assertTrue("raw sockets work" in Agent.systemPrompt("Kali", "Root", true, true))
+        assertTrue("security testing" !in Agent.systemPrompt("Ubuntu", "App only")); assertTrue("runs at once" in Agent.systemPrompt("Ubuntu", "App only", free = true))
     }
 }

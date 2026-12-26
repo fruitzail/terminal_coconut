@@ -1,60 +1,58 @@
 package app.coconut.ui
 
-import androidx.compose.foundation.layout.height
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import app.coconut.CoconutApp
 
-enum class Page(val label: String) { TERMINAL("Terminal"), ASSISTANT("Assistant"), SETTINGS("Settings") }
+enum class Page { TERMINAL, ASSISTANT, SETTINGS }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** What can lie over the terminal. */
+enum class Over { NONE, TABS, MENU, BLOCKS, CODERS, SERVERS, KEPT, LINKS, LOOK }
+
 @Composable
 fun Home(app: CoconutApp) {
     var page by rememberSaveable { mutableStateOf(Page.TERMINAL) }
-    LaunchedEffect(app.assistant.page) { if (app.assistant.page != null) page = Page.ASSISTANT }
+    var over by rememberSaveable { mutableStateOf(Over.NONE) }
+    LaunchedEffect(app.assistant.page, app.assistant.waiting) { if (app.assistant.page != null || app.assistant.waiting != null) { over = Over.NONE; page = Page.ASSISTANT } }
     BackHandler(page != Page.TERMINAL) { page = Page.TERMINAL }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.imePadding()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (page) {
-                    Page.TERMINAL -> TerminalPage(app) { output ->
-                        page = Page.ASSISTANT
-                        if (app.assistant.page != null) app.assistant.clear()
-                        app.assistant.send("Explain this terminal output and what to do next:\n$output")
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>(); val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val glass = rememberGlass(app.style)
+    CompositionLocalProvider(LocalGlass provides glass) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
+            Box(Modifier.fillMaxSize().backdrop(glass).background(MaterialTheme.colorScheme.background)) {
+                AnimatedContent(page, transitionSpec = {
+                    // Pages lie to the right of the terminal, so going back is always the other way.
+                    val to = if (targetState == Page.TERMINAL) -1 else 1
+                    (slideInHorizontally(slide) { it / 6 * to } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(slide) { -it / 6 * to } + fadeOut(fade))
+                }, label = "page") { p ->
+                    when (p) {
+                        Page.TERMINAL -> TerminalPage(app, { over = it }, { page = it }) { q -> page = Page.ASSISTANT; if (app.assistant.page != null) app.assistant.clear(); app.assistant.send(q) }
+                        Page.ASSISTANT -> AssistantPage(app, { page = Page.TERMINAL }) { page = Page.SETTINGS }
+                        Page.SETTINGS -> SettingsPage(app) { page = Page.TERMINAL }
                     }
-                    Page.ASSISTANT -> AssistantPage(app) { page = Page.SETTINGS }
-                    Page.SETTINGS -> SettingsPage(app) { page = Page.TERMINAL }
                 }
             }
-            // With the keyboard up, every row belongs to the content.
-            AnimatedVisibility(!WindowInsets.isImeVisible) { PageBar(page) { page = it } }
+            Sheets(app, over, { over = it }, { page = it }) { q -> over = Over.NONE; page = Page.ASSISTANT; app.assistant.send(q) }
         }
     }
-}
-
-@Composable
-fun PageBar(selected: Page, onSelect: (Page) -> Unit) = Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), Alignment.Center) {
-    Connected(Page.entries, selected, { it.label }, item = Modifier.height(52.dp), role = Role.Tab, onSelect = onSelect)
 }

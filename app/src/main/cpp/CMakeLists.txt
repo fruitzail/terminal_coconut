@@ -19,6 +19,10 @@ add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/llama.cpp lla
 
 add_library(coconut_llm SHARED engine.cpp jni.cpp)
 target_link_libraries(coconut_llm llama ggml)
+# A program, named like a library so that Android puts it where programs may be started.
+add_executable(coconut_root root.c)
+set_target_properties(coconut_root PROPERTIES OUTPUT_NAME libcoconut_root SUFFIX .so RUNTIME_OUTPUT_DIRECTORY "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+add_dependencies(coconut_llm coconut_root)
 # The CPU backends are loaded at runtime, so nothing links them; build them alongside.
 get_property(all_targets DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/llama.cpp/ggml/src PROPERTY BUILDSYSTEM_TARGETS)
 foreach(t ${all_targets})

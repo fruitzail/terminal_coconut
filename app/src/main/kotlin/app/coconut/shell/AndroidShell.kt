@@ -21,7 +21,9 @@ enum class Access(val label: String, val detail: String) {
 class AndroidShell(private val context: Context) {
     private var service: IPrivilegedShell? = null
 
-    val rootAvailable: Boolean by lazy { System.getenv("PATH").orEmpty().split(':').any { File(it, "su").exists() } }
+    /** Root managers put it in different places, and not all of them are in the app's PATH. */
+    val su: String? by lazy { (System.getenv("PATH").orEmpty().split(':') + listOf("/system/bin", "/system/xbin", "/sbin", "/debug_ramdisk", "/product/bin", "/su/bin", "/data/adb/ksu/bin", "/data/adb/ap/bin")).map { File(it, "su") }.firstOrNull { it.exists() }?.path }
+    val rootAvailable get() = su != null
 
     fun shizukuRunning() = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
@@ -31,7 +33,7 @@ class AndroidShell(private val context: Context) {
 
     suspend fun exec(access: Access, command: String, timeoutSeconds: Int, onStart: (Process) -> Unit): ExecResult = when (access) {
         Access.APP -> Exec.run(listOf("/system/bin/sh", "-c", command), timeoutSeconds = timeoutSeconds, onStart = onStart)
-        Access.ROOT -> Exec.run(listOf("su", "-c", command), timeoutSeconds = timeoutSeconds, onStart = onStart)
+        Access.ROOT -> Exec.run(listOf(su ?: "su", "-c", command), timeoutSeconds = timeoutSeconds, onStart = onStart)
         Access.SHIZUKU -> {
             val raw = connect().exec(command, timeoutSeconds)
             ExecResult(raw.substringBefore('\n').toInt(), raw.substringAfter('\n'))

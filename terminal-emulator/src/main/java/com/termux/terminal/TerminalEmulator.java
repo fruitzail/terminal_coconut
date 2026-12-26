@@ -756,6 +756,11 @@ public final class TerminalEmulator {
     }
 
     public void processCodePoint(int b) {
+        if (mCapture != null) {
+            // Keeps the end, where errors are.
+            if (mCapture.length() > CAPTURE_MAX) { mCapture.delete(0, CAPTURE_MAX / 2); mCaptureCut = true; }
+            mCapture.appendCodePoint(b);
+        }
         mScreen.doTerminalBitmapsGC(300000);
 
         if (mEscapeState == ESC_OSC && mIsFastPathOsc) {
@@ -2735,6 +2740,22 @@ public final class TerminalEmulator {
         }
     }
 
+    /** Coconut: everything a command prints, codes included, between two marks. */
+    private static final int CAPTURE_MAX = 128 * 1024;
+    private StringBuilder mCapture;
+    private boolean mCaptureCut;
+
+    public void startCapture() { mCapture = new StringBuilder(); mCaptureCut = false; }
+
+    public boolean isCaptureCut() { return mCaptureCut; }
+
+    /** Null if nothing was started. */
+    public String takeCapture() {
+        String s = mCapture == null ? null : mCapture.toString();
+        mCapture = null;
+        return s;
+    }
+
     /**
      * Clear {@link #ESC_OSC} type variables.
      */
@@ -2857,6 +2878,13 @@ public final class TerminalEmulator {
                 } catch (Exception e) {
                     Logger.logError(mClient, LOG_TAG, "OSC Manipulate selection, invalid string '" + textParameter + "'");
                 }
+                break;
+            case 7: // The current folder.
+            case 9: // A notification.
+            case 133: // Where prompts, commands and their output begin and end.
+            case 633: // The command itself.
+            case 777: // A notification.
+                mSession.onMark(value, textParameter);
                 break;
             case 104:
                 // "104;$c" → Reset Color Number $c. It is reset to the color specified by the corresponding X

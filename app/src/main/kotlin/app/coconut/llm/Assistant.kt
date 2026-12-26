@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -30,13 +31,24 @@ sealed interface Item {
 
 enum class Status { WAITING, RUNNING, DONE, DECLINED }
 
+/** How much the AI may do by itself. */
+enum class Freedom(val label: String, val detail: String) {
+    ASK("Ask every time", "Nothing runs until you tap Run"),
+    READ("Only looking is free", "Commands such as ls and cat run at once, the rest asks"),
+    FULL("Full access", "Works through a task by itself, with everything it can reach"),
+}
+
 /** One conversation. The model proposes, the user (or the read-only rule) approves, the app executes. */
 class Assistant(
     private val scope: CoroutineScope,
     private val backends: String,
     private val modelPath: () -> String?,
     private val systemPrompt: () -> String,
-    private val autoRunReadOnly: () -> Boolean,
+    private val freedom: () -> Freedom,
+    /** With full access: still ask before something that can destroy data. */
+    private val careful: () -> Boolean,
+    /** Null to use the model on this phone. */
+    private val remote: () -> Remote?,
     private val execute: suspend (Proposal, (Process) -> Unit) -> ExecResult,
 ) {
     val items = mutableStateListOf<Item>()
@@ -61,6 +73,10 @@ class Assistant(
     private var loadedPath: String? = null
     private var job: Job? = null
     @Volatile private var process: Process? = null
+    @Volatile private var asking: Remote? = null
+
+    /** Words waiting in the box, put there by the `ask` command. Only the user sends them. */
+    var waiting by mutableStateOf<String?>(null)
 
     fun send(text: String) {
         if (busy || text.isBlank()) return
@@ -84,6 +100,7 @@ class Assistant(
 
     fun stop() {
         if (handle != 0L && busy) NativeLlm.stop(handle)
+        asking?.stop()
         process?.destroyForcibly()
         job?.cancel()
     }
@@ -127,7 +144,8 @@ class Assistant(
             items.add(Item.Bot(Agent.visible(raw).ifEmpty { "The model gave an empty reply. Try asking another way." }))
             return
         }
-        repeat(MAX_STEPS) {
+        val steps = if (freedom() == Freedom.FULL) MAX_STEPS_FREE else MAX_STEPS
+        repeat(steps) {
             draft = ""
             val raw = generate()
             draft = null
@@ -140,10 +158,16 @@ class Assistant(
             }
             val command = Item.Command(p, RiskPolicy.classify(p.command), Status.WAITING)
             items.add(command)
-            if (command.risk != Risk.READ_ONLY || !autoRunReadOnly()) return
+            if (!may(command.risk)) return
             run(command)
         }
-        items.add(Item.Bot("I stopped after $MAX_STEPS steps. Send a message to continue."))
+        items.add(Item.Bot("I stopped after $steps steps. Send a message to continue."))
+    }
+
+    private fun may(risk: Risk) = when (freedom()) {
+        Freedom.ASK -> false
+        Freedom.READ -> risk == Risk.READ_ONLY
+        Freedom.FULL -> risk != Risk.DESTRUCTIVE || !careful()
     }
 
     private suspend fun run(command: Item.Command) {
@@ -162,14 +186,25 @@ class Assistant(
     }
 
     private suspend fun generate(): String {
-        val path = modelPath() ?: throw IllegalStateException("Download a model in Settings first.")
-        val messages = listOf("system" to (page?.let { Agent.readerPrompt(it.title, it.text) } ?: systemPrompt())) + trimmed()
+        val far = remote()
+        val messages = listOf("system" to (page?.let { Agent.readerPrompt(it.title, it.text) } ?: systemPrompt())) + trimmed(if (far != null) 120_000 else (CONTEXT - MAX_TOKENS) * 3)
         val raw = StringBuilder()
+        if (far != null) return withContext(Dispatchers.IO) {
+            asking = far
+            try {
+                far.ask(messages) { raw.append(it); draft = shown(raw.toString()) }
+            } catch (e: Exception) {
+                // Stopping closes the connection, which looks like a failure.
+                coroutineContext.ensureActive()
+                throw e
+            } finally { asking = null }
+            raw.toString()
+        }
+        val path = modelPath() ?: throw IllegalStateException("Choose a model in Settings first.")
         return withContext(engineThread) {
             if (loadedPath != path) {
                 release()
-                val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
-                handle = NativeLlm.load(backends.toByteArray(), path.toByteArray(), CONTEXT, threads)
+                handle = NativeLlm.load(backends.toByteArray(), path.toByteArray(), CONTEXT, threads())
                 loadedPath = path
             }
             runInterruptible {
@@ -180,7 +215,7 @@ class Assistant(
                     MAX_TOKENS,
                 ) { bytes ->
                     raw.append(String(bytes))
-                    draft = raw.toString().let { if (page != null) Agent.visible(it) else Agent.parse(it).text }
+                    draft = shown(raw.toString())
                 }
                 if (error.isNotEmpty()) throw IllegalStateException(String(error))
             }
@@ -188,9 +223,18 @@ class Assistant(
         }
     }
 
+    private fun shown(raw: String) = if (page != null) Agent.visible(raw) else Agent.parse(raw).text
+
+    /** The fast cores only. A slow one would hold up all the others at every step. */
+    private fun threads(): Int {
+        val speeds = (0 until Runtime.getRuntime().availableProcessors()).mapNotNull { runCatching { java.io.File("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq").readText().trim().toInt() }.getOrNull() }
+        val fast = speeds.maxOrNull()?.let { top -> speeds.count { it >= top * 0.7 } } ?: (Runtime.getRuntime().availableProcessors() / 2)
+        return fast.coerceIn(2, 6)
+    }
+
     /** Drops the oldest turns once the conversation nears the context size (about 3 characters a token). */
-    private fun trimmed(): List<Pair<String, String>> {
-        var budget = (CONTEXT - MAX_TOKENS) * 3 - if (page != null) 7500 else 1500
+    private fun trimmed(room: Int): List<Pair<String, String>> {
+        var budget = room - if (page != null) 7500 else 2500
         val kept = history.takeLastWhile { budget -= it.second.length; budget > 0 }.ifEmpty { history.takeLast(1) }
         return kept.dropWhile { it.first == "assistant" }
     }
@@ -205,5 +249,6 @@ class Assistant(
         const val CONTEXT = 8192
         const val MAX_TOKENS = 1024
         const val MAX_STEPS = 8
+        const val MAX_STEPS_FREE = 25
     }
 }

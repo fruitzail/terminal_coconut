@@ -34,7 +34,10 @@ import app.coconut.ui.AssistantContent
 import app.coconut.ui.CoconutTheme
 import app.coconut.ui.LookPanel
 import app.coconut.ui.Page
-import app.coconut.ui.PageBar
+import app.coconut.ui.Bar
+import app.coconut.ui.BlockList
+import app.coconut.core.Block
+import app.coconut.llm.Freedom
 import app.coconut.ui.StartContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,11 +54,11 @@ import java.io.File
 class ScreensTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun shot(name: String, dark: Boolean, page: Page?, wallpaper: Boolean = false, content: @Composable () -> Unit) {
+    private fun shot(name: String, dark: Boolean, page: Page?, hue: Int = 0, content: @Composable () -> Unit) {
         rule.setContent {
-            CoconutTheme(dark, wallpaper) {
+            CoconutTheme(hue, dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column { Box(Modifier.weight(1f)) { content() }; if (page != null) PageBar(page) {} }
+                    Column { Box(Modifier.weight(1f)) { content() }; if (page != null) Bar(null, 0, false, {}, {}, {}) }
                 }
             }
         }
@@ -89,18 +92,25 @@ class ScreensTest {
 
     @Test fun assistantLight() {
         var ran = false
-        shot("assistant-light", false, Page.ASSISTANT) { AssistantContent(chat, null, false, true, "Ubuntu 24.04", {}, {}, { ran = true }, {}, {}, {}) }
+        shot("assistant-light", false, null) { AssistantContent(chat, null, false, true, "Ubuntu 24.04", {}, {}, { ran = true }, {}, {}, {}) }
         rule.onNodeWithText("Run anyway").performClick()
         assertTrue(ran)
     }
 
-    @Test fun wallpaper() = shot("wallpaper", false, Page.TERMINAL, true) {
+    @Test fun wallpaper() = shot("wallpaper", false, Page.TERMINAL, app.coconut.ui.WALLPAPER) {
         StartContent(mapOf(Distro.UBUNTU to InstallState.Working("Unpacking", 0.62f), Distro.KALI to InstallState.Ready), true, {}, {}, {}, {}, {})
     }
 
-    @Test fun reading() = shot("reading", false, Page.ASSISTANT) { AssistantContent(emptyList(), null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}, app.coconut.llm.SharedPage("Pineapple - Wikipedia", "text")) }
+    @Test fun reading() = shot("reading", false, null) { AssistantContent(emptyList(), null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}, app.coconut.llm.SharedPage("Pineapple - Wikipedia", "text")) }
 
-    @Test fun assistantDark() = shot("assistant-dark", true, Page.ASSISTANT) { AssistantContent(chat, null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}) }
+    @Test fun assistantDark() = shot("assistant-dark", true, null) { AssistantContent(chat, null, false, true, "Kali Linux", {}, {}, {}, {}, {}, {}, freedom = Freedom.FULL, who = "Foundation-Sec 1.1 8B, on this phone") }
+
+    @Test fun blocks() {
+        var used = ""
+        shot("blocks", true, null) { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { BlockList(listOf(Block("nmap -sT 10.0.0.5", "\u001b[31mFailed to resolve\u001b[0m\r\nQUITTING!\r\n", 1, 2300, false), Block("git status", "clean", 0, 40, false), Block("vim a", "\u001b[?1049h", 0, 61000, false)), true, { used = it }, {}) } }
+        rule.onNodeWithText("Failed to resolve", substring = true).assertExists(); rule.onNodeWithText("Ask why").assertExists()
+        rule.onNodeWithText("Use again").performClick(); assertEquals("nmap -sT 10.0.0.5", used)
+    }
 
     @Test fun appearance() {
         val look = Look(rule.activity)

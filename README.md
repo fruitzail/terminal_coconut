@@ -1,12 +1,18 @@
 # Coconut
 
-A terminal for Android with Ubuntu and Kali inside and an assistant that runs on the phone.
+A terminal for Android with Kali and Ubuntu inside, an AI that can use them, and a good shell from the first prompt.
 
-- **Linux without root.** Official Ubuntu 24.04 and Kali images run directly on the phone's CPU through proot.
-- **Local assistant.** llama.cpp runs a GGUF model offline. It proposes commands; you approve them.
-- **Coding agents.** One-tap setup for Claude Code and Antigravity CLI. Sign-in links open in the phone's browser.
-- **Android access.** App-level by default, ADB-level through Shizuku, or root.
-- **Appearance.** Bundled or imported fonts, seven themes, cursor shapes, extra keys.
+- **Kali and Ubuntu.** The official images run directly on the phone's processor. Without root through proot; on a rooted phone, if you choose, in a chroot with the kernel's real root.
+- **Commands are things.** Each command and its output is one item to copy, use again, or ask the AI about. After a failure, "Ask why" is one tap.
+- **An AI for security work.** A model on the phone, one of thousands from Hugging Face, or your own key for Claude, OpenAI, Gemini, Groq and others. It asks before each command, runs only what reads, or has full access: you choose.
+- **zsh that is ready.** Suggestions, coloring and completion, with a prompt that starts no programs. Your own `~/.zshrc` still wins.
+- **Coding agents.** Claude Code, Codex, OpenCode and Antigravity. A notification when one needs you, Approve and Deny buttons for Claude Code, and checkpoints of your files before every message to it.
+- **Servers.** SSH and mosh, with tmux on the other side so that a session outlives the connection.
+- **Tabs that come back** with their text and folder after Android closes the app.
+
+[All features and their limits](docs/features.md) · [Credits](CREDITS.md)
+
+Only test systems that are yours or that you were asked to test.
 
 ## Build
 
@@ -14,29 +20,25 @@ A terminal for Android with Ubuntu and Kali inside and an assistant that runs on
     export ANDROID_HOME=/path/to/sdk      # platform 37.0, NDK 29.0.14206865, CMake 3.31.6
     ./gradlew :app:assembleRelease
 
-Set `COCONUT_KEYSTORE` and `COCONUT_KEYSTORE_PASSWORD` to sign with the release key. Without them the
-build uses the debug key, and phones will refuse it as an update to a release-signed install.
+Set `COCONUT_KEYSTORE` and `COCONUT_KEYSTORE_PASSWORD` to sign with the release key. Without them the build uses the debug key, and phones will refuse it as an update to a release-signed install.
 
-`libproot.so` is built from pinned sources with `tools/build-proot.sh`.
+`libproot.so` is built from pinned sources with `tools/build-proot.sh`. For an emulator, build it with `ABI=x86_64`, then the app with `-Pabi=x86_64`.
 
 ## Test
 
-    ./gradlew :core:test :app:testDebugUnitTest
+    ./gradlew :core:test :app:testDebugUnitTest    # LIVE=1 also asks the real Hugging Face
+    sudo tools/test-shell.sh                       # the scripts that run inside Linux
 
 Screens are rendered to `app/build/screens`. Set `FIXTURES` to a folder with `rootfs.tar.gz` to also unpack a real image.
 
 ## Limits
 
 - `targetSdk` is 28, because newer targets may not execute downloaded programs. That rules out Google Play.
-- proot is not real root: no raw sockets, monitor mode, kernel modules or Docker.
-- The risk labels on commands add friction. They are not a sandbox.
+- proot is not real root: no raw sockets, monitor mode, kernel modules or Docker. Real root adds raw sockets; monitor mode also needs a Wi-Fi chip and driver that allow it.
+- The labels on the AI's commands add friction. They are not a sandbox, and full access means what it says.
+- Command blocks work in Kali and Ubuntu. The Android and root shells and other computers don't send the marks.
 - Uninstalling the app deletes everything inside Linux except files under `/sdcard`.
 
-## Third-party code
+## Licence
 
-| Part | Source | Licence |
-| --- | --- | --- |
-| `terminal-emulator`, `terminal-view` | termux/termux-app `e61a5be` | Apache 2.0 |
-| `libproot.so` | termux/proot, with samba's talloc | GPL 2.0, LGPL 3.0 |
-| `third_party/llama.cpp` | ggml-org/llama.cpp | MIT |
-| Fonts | see `app/src/main/assets/fonts/OFL.txt` | SIL OFL 1.1 |
+GPL 3.0. Parts by others keep theirs: see [Credits](CREDITS.md).

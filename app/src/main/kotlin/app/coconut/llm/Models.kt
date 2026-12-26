@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-data class Model(val file: String, val name: String, val detail: String, val megabytes: Int, val url: String?, val sha256: String)
+data class Model(val file: String, val name: String, val detail: String, val megabytes: Int, val url: String?, val sha256: String, val security: Boolean = false)
 
 class Models(private val context: Context) {
     private val dir = File(context.filesDir, "models").apply { mkdirs() }
@@ -29,14 +29,19 @@ class Models(private val context: Context) {
 
     fun path(file: String) = File(dir, file).path
 
-    fun all(): List<Model> = CATALOG + installed.filter { f -> CATALOG.none { it.file == f } }
-        .map { Model(it, it.removeSuffix(".gguf"), "Imported", (File(dir, it).length() / 1_000_000).toInt(), null, "") }
+    fun all(): List<Model> = CATALOG + (installed.filter { f -> CATALOG.none { it.file == f } })
+        .map { Model(it, it.removeSuffix(".gguf"), "Added by you", (File(dir, it).length() / 1_000_000).toInt(), null, "") }
+
+    private val memory by lazy { ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem }
 
     /** The largest model that leaves the rest of the phone room to breathe. */
-    fun recommended(): Model {
-        val info = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        return CATALOG.lastOrNull { it.megabytes * 1_000_000L * 4 < info.totalMem } ?: CATALOG.first()
-    }
+    fun recommended(): Model = CATALOG.lastOrNull { !it.security && it.megabytes * 1_000_000L * 4 < memory } ?: CATALOG.first()
+
+    /** Whether it can run at all without Android closing the app: the file, its working memory, and what Android itself needs. */
+    fun fits(m: Model) = m.megabytes * 1_200_000L + 700_000_000L < memory * 0.65
+
+    /** The largest model worth looking for, in billions of numbers. At four bits each takes about 0.6 GB. */
+    val billions get() = ((memory * 0.65 - 700_000_000) / 1.2 / 600_000_000).toInt().coerceIn(1, 40)
 
     fun select(file: String) { selected = file; prefs.edit().putString("selected", file).apply() }
 
@@ -93,6 +98,7 @@ class Models(private val context: Context) {
             Model("qwen2.5-coder-1.5b-instruct-q4_k_m.gguf", "Qwen 2.5 Coder 1.5B", "Small, trained on code", 1117, hf("Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"), "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"),
             Model("Qwen3.5-2B-Q4_K_M.gguf", "Qwen 3.5 2B", "Best balance for most phones", 1281, hf("unsloth/Qwen3.5-2B-GGUF", "Qwen3.5-2B-Q4_K_M.gguf"), "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"),
             Model("Qwen3.5-4B-Q4_K_M.gguf", "Qwen 3.5 4B", "Smartest, needs 12 GB of memory", 2741, hf("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf"), "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"),
+            Model("foundation-sec-1.1-8b-instruct-q4_k_m.gguf", "Foundation-Sec 1.1 8B", "For security work, by Cisco's Foundation AI. Needs 12 GB of memory", 4921, hf("fdtn-ai/Foundation-Sec-1.1-8B-Instruct-Q4_K_M-GGUF", "foundation-sec-1.1-8b-instruct-q4_k_m.gguf"), "5813d725b38f0da1eac34486e44b70b0f728c2e2881c96873def69e76f8421ed", true),
         )
     }
 }

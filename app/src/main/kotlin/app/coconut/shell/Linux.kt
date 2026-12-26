@@ -7,12 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.coconut.Downloader
-import app.coconut.core.ProotCommand
+import app.coconut.core.Bind
+import app.coconut.core.LinuxCommand
 import app.coconut.core.TarExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.zip.GZIPInputStream
 
 sealed interface InstallState {
@@ -27,31 +29,69 @@ enum class Distro(val id: String, val label: String, val detail: String, interna
     KALI("kali", "Kali Linux", "Security tools, 53 MB download", 5656f),
 }
 
-/** One Linux userland: real arm64 binaries on the phone's own kernel, with proot standing in for root. */
-class Linux(private val context: Context, val distro: Distro, private val onLink: (String) -> Unit) {
+/** One Linux userland: real arm64 binaries on the phone's own kernel, with proot, or on a rooted phone a chroot. */
+class Linux(private val context: Context, val distro: Distro, private val su: () -> String?, private val onBox: (String, File) -> Unit) {
     private val base = context.filesDir
     private val rootfs = File(base, distro.id)
-    private val inbox = File(rootfs, "run/coconut")
+    /** Files through which programs inside and the app talk. Made by the app, so that it can read them even if root wrote them. */
+    val box = File(base, "box-${distro.id}")
     private var observer: FileObserver? = null
     private val marker = File(base, "${distro.id}.ready")
+    /** Exists while the files belong to root. It is about the files, so it lives beside them and not in the settings. */
+    private val rooted = File(base, "${distro.id}.root")
     private val tmp = File(context.cacheDir, "proot")
     private val archive = File(context.cacheDir, "${distro.id}.tar.gz")
+    private val helper = File(context.applicationInfo.nativeLibraryDir, LinuxCommand.HELPER).path
 
     var state by mutableStateOf<InstallState>(if (marker.exists()) InstallState.Ready else InstallState.Missing)
         private set
+    var realRoot by mutableStateOf(rooted.exists())
+        private set
+    val hasZsh get() = File(rootfs, "usr/bin/zsh").exists()
 
-    fun command(): ProotCommand {
+    fun command(): LinuxCommand {
         tmp.mkdirs()
         refresh()
-        val shm = File(rootfs, "tmp").path + ":/dev/shm"
-        val binds = listOf(shm) + listOf("/sdcard", "/storage/emulated/0").filter { File(it).canRead() }
-        return ProotCommand(context.applicationInfo.nativeLibraryDir, rootfs.path, tmp.path, binds)
+        val binds = buildList {
+            if (realRoot) (listOf("/storage/emulated/0", "/data/media/0").firstOrNull { File(it).exists() } ?: "/sdcard").let { add(Bind(it, "/sdcard")) }
+            else listOf("/sdcard", "/storage/emulated/0").filter { File(it).canRead() }.forEach { add(Bind(it, it)) }
+            add(Bind(box.path, "/run/coconut"))
+            add(Bind(Share.dir(context).path, LinuxCommand.SHARE))
+            add(Bind(File(box, "resolv.conf").path, "/etc/resolv.conf"))
+            add(Bind(File(Share.dir(context), "profile.sh").path, "/etc/profile.d/coconut.sh"))
+            add(Bind(File(Share.dir(context), "claude.json").path, "/etc/claude-code/managed-settings.d/coconut.json"))
+        }
+        return LinuxCommand(context.applicationInfo.nativeLibraryDir, rootfs.path, tmp.path, binds, hasZsh, if (realRoot) su() ?: "su" else null)
     }
 
-    fun exec(command: String, timeoutSeconds: Int, onStart: (Process) -> Unit): ExecResult {
+    fun exec(command: String, timeoutSeconds: Int, cwd: String = "/root", onStart: (Process) -> Unit = {}): ExecResult {
         val c = command()
         val env = c.environment.associate { it.substringBefore('=') to it.substringAfter('=') }
-        return Exec.run(c.run(command), env, timeoutSeconds, onStart)
+        return Exec.run(c.run(command, cwd), env, timeoutSeconds, onStart)
+    }
+
+    /** Hands every file over to root, or back to the app. Nothing may be running inside. */
+    suspend fun useRealRoot(on: Boolean) = withContext(Dispatchers.IO) {
+        if (state != InstallState.Ready || on == realRoot) return@withContext
+        state = InstallState.Working(if (on) "Switching to real root" else "Switching to proot", null)
+        try {
+            // Written first when going to root and removed last when coming back, so that a cut in the middle is mended by switching again.
+            if (on) rooted.createNewFile()
+            val id = if (on) 0 else android.os.Process.myUid()
+            asRoot("own", rootfs.path, "$id", "$id", base.path)
+            if (!on) rooted.delete()
+            realRoot = on
+            state = InstallState.Ready
+        } catch (e: Exception) {
+            realRoot = rooted.exists()
+            state = InstallState.Ready
+            throw e
+        }
+    }
+
+    private fun asRoot(vararg args: String) {
+        val r = Exec.run(listOf(su() ?: throw IOException("This phone is not rooted"), "-c", (listOf(helper) + args).joinToString(" ", transform = LinuxCommand::quote)), timeoutSeconds = 600)
+        if (r.exitCode != 0) throw IOException(r.output.lines().lastOrNull { it.isNotBlank() } ?: "Root was refused")
     }
 
     suspend fun install() {
@@ -76,6 +116,9 @@ class Linux(private val context: Context, val distro: Distro, private val onLink
                 configure()
                 archive.delete()
                 marker.createNewFile()
+                state = InstallState.Working("Setting up zsh", null)
+                // Not worth failing over: without it there is bash, and the next tab tries again.
+                runCatching { exec(ZSH, 300) }
             }
             state = InstallState.Ready
         } catch (e: CancellationException) {
@@ -86,28 +129,16 @@ class Linux(private val context: Context, val distro: Distro, private val onLink
         }
     }
 
-    /** Rewritten before every use: the network may have changed, and app updates may change the scripts. */
+    /** Before every use: the network may have changed. */
     private fun refresh() {
+        box.mkdirs()
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val servers = cm.getLinkProperties(cm.activeNetwork)?.dnsServers.orEmpty().map { it.hostAddress!! }.filter { '%' !in it }
-        // Ships as a symlink into systemd's runtime directory, which does not exist here.
-        val resolv = File(rootfs, "etc/resolv.conf")
-        if (java.nio.file.Files.isSymbolicLink(resolv.toPath())) resolv.delete()
-        resolv.writeText(servers.ifEmpty { listOf("1.1.1.1", "8.8.8.8") }.joinToString("") { "nameserver $it\n" })
-
-        inbox.mkdirs()
-        File(rootfs, "usr/local/bin/xdg-open").apply {
-            writeText("#!/bin/sh\n# Opens a web link in the phone's browser.\nprintf '%s' \"$1\" > /run/coconut/open\n")
-            setExecutable(true)
-        }
-        // nmap: raw sockets need real root, so it must use ordinary connections instead.
-        File(rootfs, "etc/profile.d/coconut.sh").writeText(
-            "export PATH=\"\$HOME/.local/bin:\$PATH\"\nexport BROWSER=/usr/local/bin/xdg-open\nexport NMAP_UNPRIVILEGED=1\n",
-        )
-        if (observer == null) observer = @Suppress("DEPRECATION") object : FileObserver(inbox.path, CLOSE_WRITE) {
-            override fun onEvent(event: Int, path: String?) {
-                if (path == "open") runCatching { onLink(File(inbox, path).readText().trim()) }
-            }
+        File(box, "resolv.conf").writeText(servers.ifEmpty { listOf("1.1.1.1", "8.8.8.8") }.joinToString("") { "nameserver $it\n" })
+        if (observer != null) return
+        BOX.forEach { File(box, it).writeText("") }
+        observer = @Suppress("DEPRECATION") object : FileObserver(box.path, CLOSE_WRITE) {
+            override fun onEvent(event: Int, path: String?) { if (path in BOX) runCatching { onBox(path!!, File(box, path)) } }
         }.also { it.startWatching() }
     }
 
@@ -116,11 +147,17 @@ class Linux(private val context: Context, val distro: Distro, private val onLink
         observer?.stopWatching()
         observer = null
         state = InstallState.Working("Removing", null)
-        remove(rootfs)
-        state = InstallState.Missing
+        try {
+            if (rooted.exists()) { asRoot("remove", rootfs.path); rooted.delete(); realRoot = false } else remove(rootfs)
+            state = InstallState.Missing
+        } catch (e: Exception) {
+            state = InstallState.Failed(e.message ?: "Could not remove it")
+        }
     }
 
     private fun configure() {
+        // Ships as a symlink into systemd's runtime directory, which does not exist here.
+        File(rootfs, "etc/resolv.conf").let { it.delete(); it.writeText("") }
         File(rootfs, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
         // apt normally drops to the _apt user, which needs real root.
         File(rootfs, "etc/apt/apt.conf.d/99coconut").writeText("APT::Sandbox::User \"root\";\n")
@@ -136,8 +173,11 @@ class Linux(private val context: Context, val distro: Distro, private val onLink
         java.nio.file.Files.walk(dir.toPath()).use { s -> s.sorted(Comparator.reverseOrder()).forEach { java.nio.file.Files.delete(it) } }
     }
 
-    private companion object {
-        const val UBUNTU_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
-        const val UBUNTU_SHA256 = "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
+    companion object {
+        const val ZSH = "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends zsh"
+        /** `open`: a link. `ask`: words for the AI. `events`: what an agent is doing. `answers`: what the user decided. */
+        private val BOX = listOf("open", "ask", "events", "answers")
+        private const val UBUNTU_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
+        private const val UBUNTU_SHA256 = "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
     }
 }

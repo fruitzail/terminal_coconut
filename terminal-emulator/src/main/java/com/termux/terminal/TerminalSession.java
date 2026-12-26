@@ -290,6 +290,11 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     @Override
+    public void onMark(int code, String text) {
+        mClient.onMark(this, code, text);
+    }
+
+    @Override
     public void onBell() {
         mClient.onBell(this);
     }

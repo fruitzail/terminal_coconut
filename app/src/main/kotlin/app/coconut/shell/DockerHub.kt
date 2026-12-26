@@ -16,7 +16,7 @@ object DockerHub {
         val base = "https://registry-1.docker.io/v2/$repo"
         val platforms = JSONObject(get("$base/manifests/latest", token)).getJSONArray("manifests")
         val arm64 = (0 until platforms.length()).map(platforms::getJSONObject)
-            .firstOrNull { it.getJSONObject("platform").getString("architecture") == "arm64" } ?: throw IOException("No arm64 image is published")
+            .firstOrNull { it.getJSONObject("platform").getString("architecture") == ARCH } ?: throw IOException("No image for this phone is published")
         val layers = JSONObject(get("$base/manifests/${arm64.getString("digest")}", token)).getJSONArray("layers")
         if (layers.length() != 1) throw IOException("The image layout has changed. Update Coconut.")
         val digest = layers.getJSONObject(0).getString("digest")
@@ -37,6 +37,7 @@ object DockerHub {
         }
     }
 
+    private val ARCH = if (android.os.Build.SUPPORTED_ABIS.first() == "x86_64") "amd64" else "arm64"
     private const val TYPES = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, " +
         "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/json"
 }

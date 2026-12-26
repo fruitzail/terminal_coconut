@@ -1,0 +1,15 @@
+# Coconut's bash, for when zsh is not there. Reads the usual files first, because some of them replace PROMPT_COMMAND.
+. /etc/profile
+for f in ~/.bash_profile ~/.bash_login ~/.profile; do [ -r $f ] && { . $f; break; }; done; unset f
+
+# Tells the app where each command starts and ends. zsh does this in its own file.
+__coco_ps0() {
+  local c; c=$(HISTTIMEFORMAT= history 1); [[ $c =~ ^\ *[0-9]+\*?\ +(.*)$ ]] && c=${BASH_REMATCH[1]}; c=${c:0:1500}
+  c=${c//\\/\\\\}; c=${c//;/\\x3b}; c=${c//$'\n'/\\x0a}; c=${c//[[:cntrl:]]/ }
+  printf '\033]633;E;%s\a\033]133;C\a' "$c"
+}
+__coco_pre() { printf '\033]133;D;%s\a\033]7;file://%s%s\a\033]133;A\a' "$?" "$HOSTNAME" "$PWD"; }
+PS0='$(__coco_ps0)'
+# In its own place: an ordinary PROMPT_COMMAND=... only replaces the first. Each one sees the command's exit code.
+PROMPT_COMMAND[99]=__coco_pre
+. /usr/local/share/coconut/welcome.sh

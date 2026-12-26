@@ -6,3 +6,5 @@ local.properties
 .cxx/
 .kotlin/
 *.jks
+*.apk
+app/src/main/jniLibs/x86_64/

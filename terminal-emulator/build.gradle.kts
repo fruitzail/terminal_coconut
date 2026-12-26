@@ -5,7 +5,7 @@ android {
     ndkVersion = "29.0.14206865"
     defaultConfig {
         minSdk = 26
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += (findProperty("abi") as String?) ?: "arm64-v8a" }
         externalNativeBuild { ndkBuild { cFlags("-std=c11", "-Os", "-Wl,--gc-sections") } }
     }
     externalNativeBuild { ndkBuild { path = file("src/main/jni/Android.mk") } }

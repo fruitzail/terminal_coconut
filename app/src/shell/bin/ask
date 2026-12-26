@@ -1,0 +1,4 @@
+#!/bin/sh
+# Puts a question in the AI's box. You send it: a program must not be able to give the AI orders.
+[ $# -gt 0 ] || { echo 'Usage: ask why did that fail'; exit 1; }
+printf '%s' "$*" > /run/coconut/ask

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opens a web link in the phone's browser.
+printf '%s' "$1" > /run/coconut/open

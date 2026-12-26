@@ -8,7 +8,9 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
 
+    <!-- For your own server, such as Ollama on a computer at home. Remote.kt never sends a key without encryption. -->
     <application
+        android:usesCleartextTraffic="true"
         android:name=".CoconutApp"
         android:allowBackup="false"
         android:extractNativeLibs="true"
@@ -32,6 +34,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Alerts$Answer" android:exported="false" />
         <service android:name=".KeepAliveService" android:exported="false" />
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

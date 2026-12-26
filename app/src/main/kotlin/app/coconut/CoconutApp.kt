@@ -10,8 +10,13 @@ import androidx.compose.runtime.setValue
 import app.coconut.core.Agent
 import app.coconut.core.Links
 import app.coconut.core.Target
+import app.coconut.core.Server
 import app.coconut.llm.Assistant
+import app.coconut.llm.Freedom
+import app.coconut.llm.Maker
 import app.coconut.llm.Models
+import app.coconut.llm.Remote
+import app.coconut.llm.Safe
 import app.coconut.shell.Access
 import app.coconut.shell.AndroidShell
 import app.coconut.shell.Distro
@@ -19,6 +24,12 @@ import app.coconut.shell.InstallState
 import app.coconut.shell.Linux
 import app.coconut.term.Look
 import app.coconut.term.Sessions
+import app.coconut.ui.GlassLook
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,22 +41,51 @@ class CoconutApp : Application() {
     private val prefs by lazy { getSharedPreferences("app", Context.MODE_PRIVATE) }
 
     val look by lazy { Look(this) }
-    val linuxes by lazy { Distro.entries.associateWith { Linux(this, it, ::openLink) } }
+    val linuxes by lazy { Distro.entries.associateWith { d -> Linux(this, d, { shell.su }) { name, file -> heard(d, name, file) } } }
+    val alerts by lazy { Alerts(this) }
+    val safe by lazy { Safe(this) }
     val shell by lazy { AndroidShell(this) }
     val models by lazy { Models(this) }
-    val sessions by lazy { Sessions(this, look) { KeepAliveService.update(this, terminals = it) } }
+    val sessions by lazy { Sessions(this, look, { alerts }) { KeepAliveService.update(this, terminals = it) } }
 
     private val accessState by lazy { mutableStateOf(Access.entries.find { it.name == prefs.getString("access", null) } ?: Access.APP) }
     var access: Access
         get() = accessState.value
         set(v) { accessState.value = v; prefs.edit().putString("access", v.name).apply() }
 
-    private val autoRunState by lazy { mutableStateOf(prefs.getBoolean("autoRun", false)) }
-    var autoRun: Boolean
-        get() = autoRunState.value
-        set(v) { autoRunState.value = v; prefs.edit().putBoolean("autoRun", v).apply() }
+    private fun <T> kept(name: String, start: T, read: (String) -> T?, write: (T) -> String = { it.toString() }) = object : ReadWriteProperty<Any?, T> {
+        private val state by lazy { mutableStateOf(prefs.getString(name, null)?.let(read) ?: start) }
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = state.value
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) { state.value = value; prefs.edit().putString(name, write(value)).apply() }
+    }
 
-    private val distroState by lazy { mutableStateOf(Distro.entries.find { it.name == prefs.getString("distro", null) } ?: Distro.UBUNTU) }
+    var freedom by kept("freedom", Freedom.ASK, { n -> Freedom.entries.find { it.name == n } }, { it.name })
+    var careful by kept("careful", true, String::toBooleanStrictOrNull)
+    /** Empty for the model on this phone. */
+    var maker by kept("maker", "", { it })
+    var makerModel by kept("makerModel", "", { it })
+    var makerBase by kept("makerBase", Maker.OWN.base, { it })
+    var hue by kept("hue", 0, String::toIntOrNull)
+    var style by kept("style", GlassLook.MATERIAL, { n -> GlassLook.entries.find { it.name == n } }, { it.name })
+    var servers by kept("servers", emptyList<Server>(), ::readServers, ::writeServers)
+
+    fun remote(): Remote? = Maker.entries.find { it.name == maker }?.takeIf { makerModel.isNotEmpty() }?.let { Remote(it, if (it == Maker.OWN) makerBase else it.base, makerModel) { safe.secret(it.name) } }
+    val canThink get() = models.selected != null || maker.isNotEmpty() && makerModel.isNotEmpty()
+
+    /** A program inside Linux wrote to one of the files in its box. Comes on another thread. */
+    private fun heard(d: Distro, name: String, file: File) {
+        val text = if (name == "open" || name == "ask") file.readText().trim() else ""
+        scope.launch {
+            when (name) {
+                "open" -> openLink(text)
+                // Only put in the box: whatever runs inside Linux must not be able to give the AI orders.
+                "ask" -> if (text.isNotEmpty()) assistant.waiting = text.take(4000)
+                "events" -> alerts.events(linuxes.getValue(d), file)
+            }
+        }
+    }
+
+    private val distroState by lazy { mutableStateOf(Distro.entries.find { it.name == prefs.getString("distro", null) } ?: Distro.KALI) }
     /** The Linux the assistant uses: the preferred one, or whichever is installed. */
     var distro: Distro
         get() = distroState.value.takeIf { ready(it) } ?: Distro.entries.firstOrNull(::ready) ?: distroState.value
@@ -75,13 +115,15 @@ class CoconutApp : Application() {
             scope = scope,
             backends = applicationInfo.nativeLibraryDir,
             modelPath = { models.selected?.let(models::path) },
-            systemPrompt = { Agent.systemPrompt(distro.label, access.label) },
-            autoRunReadOnly = { autoRun },
+            systemPrompt = { Agent.systemPrompt(distro.label, access.label, linuxes.getValue(distro).realRoot, distro == Distro.KALI, freedom == Freedom.FULL) },
+            freedom = { freedom },
+            careful = { careful },
+            remote = ::remote,
             execute = { p, onStart ->
                 when (p.target) {
                     Target.LINUX -> {
                         if (!ready(distro)) throw IOException("No Linux is installed yet. Set one up in the Terminal tab.")
-                        linuxes.getValue(distro).exec(p.command, TIMEOUT_SECONDS, onStart)
+                        linuxes.getValue(distro).exec(p.command, TIMEOUT_SECONDS, onStart = onStart)
                     }
                     Target.ANDROID -> shell.exec(access, p.command, TIMEOUT_SECONDS, onStart)
                 }
@@ -103,5 +145,11 @@ class CoconutApp : Application() {
         if (level >= TRIM_MEMORY_BACKGROUND) assistant.unload()
     }
 
-    private companion object { const val TIMEOUT_SECONDS = 180 }
+    internal companion object {
+        /** A scan or a build can take long. Stop is always there. */
+        const val TIMEOUT_SECONDS = 900
+
+        fun readServers(text: String): List<Server> = runCatching { JSONArray(text).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.map { Server(it.getString("name"), it.getString("address"), it.getInt("port"), it.getBoolean("mosh"), it.getBoolean("tmux")) } }.getOrDefault(emptyList())
+        fun writeServers(all: List<Server>) = JSONArray().apply { all.forEach { put(JSONObject().put("name", it.name).put("address", it.address).put("port", it.port).put("mosh", it.mosh).put("tmux", it.tmux)) } }.toString()
+    }
 }

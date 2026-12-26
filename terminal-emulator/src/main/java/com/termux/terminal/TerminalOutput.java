@@ -29,4 +29,7 @@ public abstract class TerminalOutput {
 
     public abstract void onColorsChanged();
 
+    /** Coconut: shell integration (OSC 7, 133, 633) and notifications (OSC 9, 777) sent by a program. */
+    public void onMark(int code, String text) {}
+
 }

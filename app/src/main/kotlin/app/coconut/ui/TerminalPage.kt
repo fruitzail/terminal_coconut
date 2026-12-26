@@ -1,23 +1,33 @@
 package app.coconut.ui
 
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.LocalIndication
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,42 +39,53 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import app.coconut.CoconutApp
+import app.coconut.core.Block
+import app.coconut.core.Blocks
+import app.coconut.shell.Coder
 import app.coconut.shell.Distro
 import app.coconut.shell.InstallState
 import app.coconut.shell.Tool
 import app.coconut.term.Look
+import app.coconut.term.Mood
 import app.coconut.term.Sessions
+import app.coconut.term.Tab
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -78,31 +99,81 @@ private class Modifiers {
     val mask get() = (if (ctrl) KeyHandler.KEYMOD_CTRL else 0) or (if (alt) KeyHandler.KEYMOD_ALT else 0)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TerminalPage(app: CoconutApp, onExplain: (String) -> Unit) {
+fun TerminalPage(app: CoconutApp, onOver: (Over) -> Unit, onPage: (Page) -> Unit, onAsk: (String) -> Unit) {
     val sessions = app.sessions
-    if (sessions.current == null) return StartPage(app)
+    val tab = sessions.current
+    if (tab == null) return Box(Modifier.fillMaxSize()) { StartPage(app); Bar(null, 0, false, {}, onOver, onPage, Modifier.align(Alignment.BottomCenter)) }
     val look = app.look
     val background = hex(look.palette.background)
     val mods = remember { Modifiers() }
-    var styling by remember { mutableStateOf(false) }
+    val typing = WindowInsets.isImeVisible
 
     StatusBarFor(background)
-    Column(Modifier.fillMaxSize().background(background)) {
-        TabStrip(app, hex(look.palette.foreground), onStyle = { styling = true }, onExplain = { onExplain(sessions.recentOutput()) })
+    Column(Modifier.fillMaxSize().background(background).statusBarsPadding()) {
         TerminalSurface(sessions, look, mods, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp))
-        if (look.extraKeys) KeyRow(sessions, mods, hex(look.palette.foreground), hex(look.palette.cursor))
+        // Everything below the text is its own row, so that nothing ever hides a line.
+        val trouble = tab.trouble
+        AnimatedVisibility(trouble != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            trouble?.let { Trouble(it, { tab.trouble = null }) { tab.trouble = null; if (app.canThink) onAsk(why(it)) else onPage(Page.SETTINGS) } }
+        }
+        if (look.extraKeys && typing) KeyRow(sessions, mods, hex(look.palette.foreground), hex(look.palette.cursor))
+        else Bar(tab, sessions.tabs.size, sessions.tabs.any { it != tab && it.mood == Mood.WAITING }, sessions::step, onOver, onPage)
     }
-    if (styling) LookSheet(look) { styling = false }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+fun why(b: Block) = "This command failed with code ${b.exit}. Say why in a sentence or two, then how to fix it.\n\n${b.command}\n\n${app.coconut.core.Agent.clip(b.output)}"
+
+/** After a failure, what one usually does next. */
 @Composable
-private fun LookSheet(look: Look, onClose: () -> Unit) =
-    // No scrim: the point is to watch the terminal change.
-    ModalBottomSheet(onClose, scrimColor = Color.Transparent, containerColor = MaterialTheme.colorScheme.background) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) { LookPanel(look) }
+private fun Trouble(b: Block, onClose: () -> Unit, onAsk: () -> Unit) = Pane(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), 24f, MaterialTheme.colorScheme.errorContainer) {
+    val copy = rememberCopy()
+    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Failed with code ${b.exit}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(onAsk) { Text("Ask why") }
+        TextButton({ copy(b.output.ifEmpty { b.command }) }) { Text("Copy") }
+        IconButton(onClose) { Icon(Icons.Default.Close, "Dismiss", Modifier.size(18.dp)) }
     }
+}
+
+/** The one bar: which tab this is, the AI and everything else. Swipe the name to go to the next tab. */
+@Composable
+fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver: (Over) -> Unit, onPage: (Page) -> Unit, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp) {
+        Row(Modifier.height(60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val step by rememberUpdatedState(onStep)
+            var pull by remember { mutableFloatStateOf(0f) }
+            Row(
+                Modifier.weight(1f).height(48.dp).clip(CircleShape).clickable(onClickLabel = "Tabs") { onOver(Over.TABS) }
+                    .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { if (pull < -60.dp.toPx()) step(1) else if (pull > 60.dp.toPx()) step(-1); pull = 0f }, onDragCancel = { pull = 0f }) { c, d -> c.consume(); pull += d } }
+                    .padding(horizontal = 8.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Count(count, tab, elsewhere)
+                Column(Modifier.offset { IntOffset((pull * 0.4f).toInt(), 0) }) {
+                    Text(tab?.name ?: "New terminal", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val under = when (tab?.mood) { Mood.WAITING -> "Needs you"; Mood.WORKING -> "Working"; Mood.DONE -> "Done"; else -> tab?.folder?.let(::home) }
+                    if (under != null) Text(under, style = MaterialTheme.typography.bodySmall, color = if (tab?.mood == Mood.WAITING) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.StartEllipsis)
+                }
+            }
+            IconButton({ onPage(Page.ASSISTANT) }) { Icon(Glyphs.Spark, "Assistant") }
+            IconButton({ onOver(Over.MENU) }) { Icon(Icons.Default.Menu, "Menu") }
+        }
+    }
+}
+
+fun home(folder: String) = if (folder == "/root") "~" else if (folder.startsWith("/root/")) "~" + folder.drop(5) else folder
+
+/** How many tabs there are. The ring turns while something in this one runs. */
+@Composable
+private fun Count(n: Int, tab: Tab?, elsewhere: Boolean) = Box(Modifier.size(36.dp).semantics { contentDescription = "$n tabs" + if (elsewhere) ". Another tab needs you" else "" }, Alignment.Center) {
+    val waiting = tab?.mood == Mood.WAITING || elsewhere
+    Box(Modifier.size(28.dp).clip(CircleShape).background(if (waiting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), Alignment.Center) {
+        if (n == 0) Icon(Icons.Default.Add, null, Modifier.size(18.dp)) else Text("$n", color = if (waiting) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+    }
+    if (tab != null && (tab.mood == Mood.WORKING || tab.now != null && tab.mood == Mood.NONE)) CircularProgressIndicator(Modifier.size(36.dp), strokeWidth = 2.dp)
+}
 
 @Composable
 private fun StatusBarFor(background: Color) {
@@ -115,56 +186,6 @@ private fun StatusBarFor(background: Color) {
         onDispose { bars.isAppearanceLightStatusBars = before }
     }
 }
-
-@Composable
-private fun TabStrip(app: CoconutApp, ink: Color, onStyle: () -> Unit, onExplain: () -> Unit) {
-    val sessions = app.sessions
-    var adding by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
-    var links by remember { mutableStateOf<List<String>?>(null) }
-    links?.let { found -> LinkDialog(found, { links = null }) { links = null; app.openLink(it) } }
-    Row(Modifier.statusBarsPadding().fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            sessions.tabs.forEach { tab ->
-                val on = tab == sessions.current
-                Row(
-                    Modifier.clip(CircleShape).background(if (on) ink.copy(alpha = 0.14f) else Color.Transparent).clickable { sessions.current = tab }.padding(start = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tab.title, color = ink.copy(alpha = if (on) 1f else 0.65f), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = if (on) 0.dp else 14.dp, top = 12.dp, bottom = 12.dp))
-                    if (on) IconButton({ sessions.close(tab) }, Modifier.size(40.dp)) { Icon(Icons.Default.Close, "Close ${tab.title}", Modifier.size(16.dp), tint = ink.copy(alpha = 0.7f)) }
-                }
-            }
-        }
-        Box {
-            IconButton({ adding = true }) { Icon(Icons.Default.Add, "New terminal", tint = ink) }
-            DropdownMenu(adding, { adding = false }) {
-                Distro.entries.filter(app::ready).forEach { d -> DropdownMenuItem({ Text(d.label) }, { adding = false; sessions.openLinux(app.linuxes.getValue(d)) }) }
-                DropdownMenuItem({ Text("Android shell") }, { adding = false; sessions.openAndroid() })
-                if (app.shell.rootAvailable) DropdownMenuItem({ Text("Root shell") }, { adding = false; sessions.openRoot() })
-            }
-        }
-        Box {
-            IconButton({ more = true }) { Icon(Icons.Default.MoreVert, "More", tint = ink) }
-            DropdownMenu(more, { more = false }) {
-                DropdownMenuItem({ Text("Appearance") }, { more = false; onStyle() })
-                DropdownMenuItem({ Text("Open a link") }, { more = false; links = sessions.links() })
-                DropdownMenuItem({ Text("Explain output") }, { more = false; onExplain() }, enabled = app.models.selected != null)
-                DropdownMenuItem({ Text("Reset terminal") }, { more = false; sessions.current?.session?.reset() })
-            }
-        }
-    }
-}
-
-@Composable
-private fun LinkDialog(links: List<String>, onClose: () -> Unit, onOpen: (String) -> Unit) = AlertDialog(
-    onClose, { TextButton(onClose) { Text("Close") } },
-    title = { Text("Open a link") },
-    text = {
-        if (links.isEmpty()) Text("There are no web links in this terminal.")
-        else Column(Modifier.verticalScroll(rememberScrollState())) { links.forEach { l -> Text(l, Modifier.fillMaxWidth().clickable { onOpen(l) }.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.primary, maxLines = 3, overflow = TextOverflow.Ellipsis) } }
-    },
-)
 
 @Composable
 private fun TerminalSurface(sessions: Sessions, look: Look, mods: Modifiers, modifier: Modifier) {
@@ -246,7 +267,7 @@ private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Colo
             .clickable(source, LocalIndication.current, onClickLabel = name) { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
             .widthIn(min = 44.dp).height(44.dp).padding(horizontal = 10.dp),
         Alignment.Center,
-    ) { Text(label, color = if (armed) Color.Black else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) } }
+    ) { Text(label, color = if (armed) (if (accent.luminance() > 0.4f) Color.Black else Color.White) else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) } }
     fun code(k: Int) { sessions.view?.handleKeyCode(k, mods.mask); mods.release() }
     fun char(c: Char) { sessions.view?.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, c.code, mods.ctrl, mods.alt); mods.release() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -259,6 +280,8 @@ private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Colo
         key("←", "Left") { code(KeyEvent.KEYCODE_DPAD_LEFT) }
         key("→", "Right") { code(KeyEvent.KEYCODE_DPAD_RIGHT) }
         "/-|~".forEach { c -> key("$c") { char(c) } }
+        key("^C", "Stop, Control C") { sessions.current?.session?.write("\u0003") }
+        key("paste", "Paste") { sessions.paste() }
         key("home", "Home") { code(KeyEvent.KEYCODE_MOVE_HOME) }
         key("end", "End") { code(KeyEvent.KEYCODE_MOVE_END) }
         key("pgup", "Page up") { code(KeyEvent.KEYCODE_PAGE_UP) }
@@ -273,18 +296,20 @@ private fun StartPage(app: CoconutApp) = StartContent(
     onOpen = { app.sessions.openLinux(app.linuxes.getValue(it)) },
     onInstall = { d -> app.background { app.linuxes.getValue(d).install(); if (app.ready(d)) app.distro = d } },
     onAndroid = app.sessions::openAndroid,
-    onRoot = app.sessions::openRoot,
+    onRoot = { app.shell.su?.let(app.sessions::openRoot) },
+    onCoder = { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command) },
+    background = Modifier,
     onTool = { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command) },
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Distro) -> Unit, onInstall: (Distro) -> Unit, onAndroid: () -> Unit, onRoot: () -> Unit, onTool: (Tool) -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp), Arrangement.spacedBy(24.dp),
+fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Distro) -> Unit, onInstall: (Distro) -> Unit, onAndroid: () -> Unit, onRoot: () -> Unit, onTool: (Tool) -> Unit, onCoder: (Coder) -> Unit = {}, background: Modifier = Modifier) = Column(
+    background.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp), Arrangement.spacedBy(24.dp),
 ) {
     LargeTitle("Terminal", Modifier.padding(top = 24.dp))
-    Group("Linux", "Runs directly on your phone's processor, with no emulation and no root needed. Kali tools that need raw sockets or Wi-Fi monitor mode still require a rooted phone. Only test systems you have permission to test.") {
-        Distro.entries.forEachIndexed { i, d ->
+    Group("Linux", "Runs directly on your phone's processor, with no emulation and no root needed. Only test systems you have permission to test.") {
+        listOf(Distro.KALI, Distro.UBUNTU).forEach { d ->
             val s = states.getValue(d)
             Line(d.label, when (s) { is InstallState.Working -> s.step; is InstallState.Failed -> s.reason; InstallState.Ready -> "Installed"; InstallState.Missing -> d.detail },
                 leading = { Badge { Text(d.label.take(1), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } },
@@ -303,17 +328,22 @@ fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Dist
             }
         }
     }
-    if (states.values.any { it == InstallState.Ready }) ToolsGroup(onTool)
+    if (states.values.any { it == InstallState.Ready }) { CodersGroup(onCoder); ToolsGroup(onTool) }
     Group("This phone") {
         Line("Android shell", "The phone's own commands") { TextButton(onAndroid) { Text("Open") } }
         if (root) { Line("Root shell", "Full control, no safety net") { TextButton(onRoot) { Text("Open") } } }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.navigationBarsPadding().height(72.dp))
 }
 
 @Composable
 fun ToolsGroup(onTool: (Tool) -> Unit) = Group("Developer tools", "Opens a terminal and runs the publisher's own installer, so you can see every step.") {
-    Tool.entries.forEachIndexed { i, t ->
+    Tool.entries.forEach { t ->
         Line(t.label, t.detail) { TextButton({ onTool(t) }) { Text("Set up") } }
     }
+}
+
+@Composable
+fun CodersGroup(onCoder: (Coder) -> Unit) = Group("Coding agents", "Each comes from its own maker, needs an account or a key there, and is installed the first time.") {
+    Coder.entries.forEach { c -> Line(c.label, c.detail) { TextButton({ onCoder(c) }) { Text("Open") } } }
 }

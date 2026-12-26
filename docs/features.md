@@ -1,0 +1,29 @@
+# Features
+
+Each row was written before the code. "Edge" is what must not go wrong.
+
+| Feature | What it does | Edge |
+| --- | --- | --- |
+| Command blocks | Each command and its output is one item: copy it, put it back on the prompt, or ask the AI about it | Full-screen programs have no output to keep. Output is capped. A file shown with `cat` can fake a block, so "Use again" never presses Enter |
+| Failed command | A bar appears after a failure: Ask why, Copy | Ctrl+C is not a failure |
+| zsh | Suggestions, coloring, completion, shared history, a prompt that starts no programs | The user's own `~/.zshrc` loads last and wins, but Kali's unchanged default does not count as one. The list of completions is made in the background, never before a prompt. Falls back to bash if zsh can't be installed |
+| `ask` | Puts a question in the AI's box from the prompt | It is never sent by itself: a program inside Linux must not be able to command the AI |
+| Real root | On rooted phones Linux runs in a chroot with the kernel's real root | Mounts live in a private namespace, so removing Linux can never reach `/sdcard`. Removing refuses if a mount is found |
+| Root shell | `su` in a tab | Shown only if `su` exists |
+| AI on the phone | GGUF models, with a security model from Cisco's Foundation AI | Checked by SHA-256. Too large for the memory is said before downloading |
+| Hugging Face search | Any GGUF model, with the version that fits the phone chosen first | Split files are left out: they need all parts |
+| AI by key | Claude, OpenAI, Gemini, Groq, OpenRouter, Grok, DeepSeek, Mistral or your own server | Keys are locked by the phone's keystore and never sent unencrypted, except to the phone itself |
+| How much the AI may do | Ask every time, run what only reads, or full access | Full access still stops before destructive commands unless that is switched off too |
+| Agents | Claude Code, Codex, OpenCode and Antigravity, with their state on the tab | |
+| Alerts | A notification when an agent needs you or finishes, or a long command ends | Only while the app is not on screen |
+| Approve or deny | Buttons on the notification, for Claude Code | If the app is open, or nobody answers, Claude Code asks in the terminal as usual. Silence never approves |
+| Checkpoints | The files of a git project are kept before each message to Claude Code, or with `checkpoint` | Never touches the branch, the index or ignored files. Going back first keeps what is there now |
+| Servers | SSH, or mosh that survives changing networks; tmux on the other side keeps the session | An address can't smuggle in options |
+| Tabs come back | After Android closes the app: each tab's text and folder | Programs that were running are gone, and it says so |
+| Glass | The three looks and the colors of Pineapple | Gives up detail if the graphics chip is late |
+
+## How it was checked
+
+Beyond the tests, version 0.3.0 was run on an Android 14 emulator (x86_64) with the real Kali image: installing, zsh with git, command blocks, a failure, tabs coming back, the assistant with a stand-in service including one approved command, a Claude Code question answered by the notification's button, and the root helper started as root.
+
+Not checked yet: a rooted phone (`su` apps differ, and so do their SELinux rules), a live Claude Code session, SSH and mosh against a server, real AI services with a key, models running on a phone, and the frame rate of the glass look on a phone.

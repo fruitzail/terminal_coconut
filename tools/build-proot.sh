@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Builds libproot.so and libproot-loader.so for arm64 from pinned sources.
+# Builds libproot.so and libproot-loader.so from pinned sources, for arm64, or with ABI=x86_64 for the emulator.
 # Both are executables; the lib*.so names make Android install them somewhere execve(2) is allowed.
 set -euo pipefail
 command -v gawk >/dev/null || { echo "gawk is required (proot uses GNU awk extensions)" >&2; exit 1; }
+ABI=${ABI:-arm64-v8a}; [ "$ABI" = x86_64 ] && TARGET=x86_64 || TARGET=aarch64
 NDK=${ANDROID_NDK_HOME:-${ANDROID_HOME:?set ANDROID_HOME}/ndk/29.0.14206865}
-OUT=$(cd "$(dirname "$0")/.." && pwd)/app/src/main/jniLibs/arm64-v8a
+OUT=$(cd "$(dirname "$0")/.." && pwd)/app/src/main/jniLibs/$ABI
 WORK=${1:-$(mktemp -d)}
 PROOT_REV=d42e59b62f7c92d6aacfe2088bd40949f196c350
 SAMBA_REV=093aa9f0a030d143e7041efb17dd7951a97e9b62
 BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-CC="$BIN/aarch64-linux-android26-clang"
+CC="$BIN/$TARGET-linux-android26-clang"
 
 fetch() { # url rev dir [sparse paths]
   [ -d "$3" ] && return

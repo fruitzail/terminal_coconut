@@ -1,0 +1,23 @@
+#!/bin/bash
+# Claude Code calls this (see claude.json). It tells the app what the agent is doing, and brings back Approve or Deny.
+# Anything unexpected ends silently, and then Claude Code asks in the terminal as it always does.
+box=/run/coconut; kind=$1; id=$$-${EPOCHREALTIME//[.,]/}
+[ -w $box/events ] || exit 0
+said=$(cat)
+if [ "$kind" = prompt ]; then
+  label=$(printf %s "$said" | grep -o '"prompt" *: *"[^"]*' | head -1 | sed 's/.*: *"//' | cut -c1-70)
+  timeout 8 "${0%/*}/checkpoint" save "${label:-message}" >/dev/null 2>&1
+fi
+printf '%s %s %s %s\n' "$kind" "${COCONUT_TAB:-0}" "$id" "$(printf %s "$said" | base64 -w0)" >> $box/events
+[ "$kind" = permission ] || exit 0
+for ((i = 0; i < 1900; i++)); do
+  while read -r who what; do
+    [ "$who" = "$id" ] || continue
+    case $what in
+      allow) echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}' ;;
+      deny) echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"Denied from the phone"}}}' ;;
+    esac
+    exit 0
+  done < $box/answers
+  sleep 0.3
+done

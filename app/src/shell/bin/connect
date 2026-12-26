@@ -1,0 +1,25 @@
+#!/bin/bash
+# connect USER@HOST PORT MOSH TMUX - used by the Servers list.
+to=$1 port=${2:-22} mosh=${3:-0} tmux=${4:-0}
+[[ $to =~ ^[A-Za-z0-9_][A-Za-z0-9_.@:-]*$ && $port =~ ^[0-9]+$ ]] || { echo 'That is not an address.'; exit 1; }
+need=; command -v ssh >/dev/null || need=openssh-client
+[ "$mosh" = 1 ] && ! command -v mosh >/dev/null && need="$need mosh"
+if [ -n "$need" ]; then apt-get update -qq && apt-get install -y --no-install-recommends $need || exit 1; fi
+key=~/.ssh/id_ed25519
+if [ ! -f $key ]; then mkdir -p -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N '' -C coconut -f $key; fi
+if ! ssh -p "$port" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8 "$to" true 2>/dev/null; then
+  echo 'The first time, sign in with the password. After that the key on this phone is enough.'
+  ssh-copy-id -i $key.pub -p "$port" "$to" || echo 'The key could not be added. Signing in without it.'
+fi
+run=(); [ "$tmux" = 1 ] && run=('command -v tmux >/dev/null && exec tmux new -A -s coconut || exec $SHELL -l')
+if [ "$mosh" = 1 ]; then
+  if [ "$tmux" = 1 ]; then mosh --ssh="ssh -p $port" "$to" -- sh -c "${run[0]}"; else mosh --ssh="ssh -p $port" "$to"; fi && exit 0
+  echo 'mosh did not work. The server needs it installed and UDP ports 60000-61000 open. Using SSH.'
+fi
+# A lost connection ends with 255. With tmux on the other side nothing is lost, so connect again.
+for wait in 1 2 4 8 15 30 30 30; do
+  ssh -t -p "$port" -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$to" "${run[@]}"; code=$?
+  [ $code = 255 ] && [ "$tmux" = 1 ] || exit $code
+  echo "Connection lost. Trying again in $wait s. Ctrl+C stops."; sleep $wait || exit 1
+done
+exit 255

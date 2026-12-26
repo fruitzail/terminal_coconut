@@ -15,13 +15,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as CoconutApp
         if (savedInstanceState == null) receive(intent)
-        setContent { CoconutTheme(wallpaper = app.wallpaper) { Home(app) } }
+        app.sessions.restore(app.linuxes.values)
+        setContent { CoconutTheme(app.hue) { Home(app) } }
+    }
+
+    override fun onStart() { super.onStart(); (application as CoconutApp).alerts.visible = true }
+
+    override fun onStop() {
+        super.onStop()
+        val app = application as CoconutApp
+        app.alerts.visible = false
+        app.sessions.save()
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receive(intent) }
 
     /** Any app may share text here, so it only ever opens the assistant's command-free reading mode. */
     private fun receive(intent: Intent) {
+        val app = application as CoconutApp
+        intent.getIntExtra("tab", 0).let { id -> app.sessions.tabs.find { it.id == id } }?.let { app.sessions.current = it }
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() } ?: return
         (application as CoconutApp).assistant.read(SharedPage(intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: "Shared text", text))
     }

@@ -1,3 +1,6 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -14,13 +17,13 @@ android {
         // running a Linux distribution means. Termux stays on 28 for the same reason.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 2
-        versionName = "0.2.0"
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 3
+        versionName = "0.3.0"
+        ndk { abiFilters += (findProperty("abi") as String?) ?: "arm64-v8a" }
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DANDROID_STL=c++_shared", "-DCMAKE_BUILD_TYPE=Release")
-                targets += "coconut_llm"
+                targets += listOf("coconut_llm", "coconut_root")
             }
         }
     }
@@ -49,6 +52,21 @@ android {
     lint { disable += "ExpiredTargetSdkVersion" }
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
+
+/** The shell setup, as one file: a plugin has a folder called `→chroma`, a name neither every computer nor the app's assets can hold. */
+abstract class ShareZip : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @TaskAction fun pack() {
+        into.get().asFile.mkdirs()
+        val root = from.get().asFile
+        ZipOutputStream(into.file("share.zip").get().asFile.outputStream()).use { zip ->
+            root.walk().filter { it.isFile }.sortedBy { it.path }.forEach { f -> zip.putNextEntry(ZipEntry(f.relativeTo(root).invariantSeparatorsPath.replace("fsh/chroma/", "fsh/\u2192chroma/")).apply { time = 0 }); f.inputStream().use { it.copyTo(zip) } }
+        }
+    }
+}
+val shareZip = tasks.register<ShareZip>("shareZip") { from = layout.projectDirectory.dir("src/shell") }
+androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(shareZip, ShareZip::into) } }
 
 dependencies {
     implementation(project(":core"))

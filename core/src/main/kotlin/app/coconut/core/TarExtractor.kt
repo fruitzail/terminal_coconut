@@ -6,6 +6,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /**
@@ -86,11 +87,10 @@ class TarExtractor(private val root: Path) {
         if (Files.isSymbolicLink(p) || Files.isRegularFile(p, NOFOLLOW_LINKS)) Files.delete(p)
     }
 
+    /** The image's own permissions, which matter to programs that do not run as root. The owner always keeps access, or nothing could be updated. */
     private fun chmod(p: Path, mode: Int) {
-        val f = p.toFile()
-        f.setReadable(true, true)
-        f.setWritable(true, true)
-        f.setExecutable(mode and 0b001_001_001 != 0, false)
+        val all = PosixFilePermission.entries // From the owner's read down to everyone's execute, like the bits.
+        Files.setPosixFilePermissions(p, all.filterTo(HashSet()) { (mode or 0b110_000_000) shr (8 - it.ordinal) and 1 != 0 })
     }
 
     private fun parsePax(data: ByteArray): Map<String, String> {

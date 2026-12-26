@@ -24,6 +24,9 @@ public interface TerminalSessionClient {
 
     void onColorsChanged(@NonNull TerminalSession session);
 
+    /** Coconut: see {@link TerminalOutput#onMark}. */
+    default void onMark(@NonNull TerminalSession session, int code, String text) {}
+
     void onTerminalCursorStateChange(boolean state);
 
     void setTerminalShellPid(@NonNull TerminalSession session, int pid);
