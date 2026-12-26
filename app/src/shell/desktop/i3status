@@ -1,0 +1,6 @@
+general { colors = true
+  interval = 5 }
+order += "disk /root"
+order += "tztime local"
+disk "/root" { format = "%avail free" }
+tztime local { format = "%a %d %b  %H:%M  " }

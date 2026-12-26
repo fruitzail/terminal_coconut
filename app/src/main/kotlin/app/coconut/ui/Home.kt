@@ -23,16 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import app.coconut.CoconutApp
 
-enum class Page { TERMINAL, ASSISTANT, SETTINGS }
+enum class Page { TERMINAL, ASSISTANT, SETTINGS, DESKTOP }
 
 /** What can lie over the terminal. */
-enum class Over { NONE, TABS, MENU, BLOCKS, CODERS, SERVERS, KEPT, LINKS, LOOK }
+enum class Over { NONE, TABS, MENU, BLOCKS, CODERS, SERVERS, KEPT, LINKS, LOOK, LINUX, DESKTOPS, TOOLS }
 
 @Composable
 fun Home(app: CoconutApp) {
     var page by rememberSaveable { mutableStateOf(Page.TERMINAL) }
     var over by rememberSaveable { mutableStateOf(Over.NONE) }
     LaunchedEffect(app.assistant.page, app.assistant.waiting) { if (app.assistant.page != null || app.assistant.waiting != null) { over = Over.NONE; page = Page.ASSISTANT } }
+    var shown by rememberSaveable { mutableStateOf(app.deskShown) }
+    LaunchedEffect(app.deskShown) { if (app.deskShown > shown) { over = Over.NONE; page = Page.DESKTOP }; shown = app.deskShown }
     BackHandler(page != Page.TERMINAL) { page = Page.TERMINAL }
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>(); val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val glass = rememberGlass(app.style)
@@ -49,6 +51,7 @@ fun Home(app: CoconutApp) {
                         Page.TERMINAL -> TerminalPage(app, { over = it }, { page = it }) { q -> page = Page.ASSISTANT; if (app.assistant.page != null) app.assistant.clear(); app.assistant.send(q) }
                         Page.ASSISTANT -> AssistantPage(app, { page = Page.TERMINAL }) { page = Page.SETTINGS }
                         Page.SETTINGS -> SettingsPage(app) { page = Page.TERMINAL }
+                        Page.DESKTOP -> DesktopPage(app) { page = Page.TERMINAL }
                     }
                 }
             }

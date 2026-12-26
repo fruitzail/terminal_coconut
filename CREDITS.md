@@ -17,4 +17,4 @@ What is in Coconut that others made. The app shows this list in Settings, and th
 Learned from, with no code taken: [Moshi](https://apps.apple.com/app/id6757859949) (approving an agent from a notification), [T3 Code](https://github.com/pingdotgg/t3code) (one place for agents, checkpoints), [Warp](https://www.warp.dev) (commands as blocks).
 The marks are the ones FinalTerm began and iTerm2 and VS Code extended (OSC 133 and 633).
 
-Downloaded only when you ask: Kali Linux (OffSec), Ubuntu (Canonical), models from Hugging Face under their own licences, and the coding agents from their makers.
+Downloaded only when you ask: Kali Linux (OffSec), Ubuntu (Canonical), Debian, Parrot Security, Arch Linux ARM as packed by [Menci](https://github.com/Menci/docker-archlinuxarm), TigerVNC, XFCE, LXQt and i3 from those distributions, models from Hugging Face under their own licences, and the coding agents from their makers.

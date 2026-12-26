@@ -4,17 +4,19 @@ Android terminal in Kotlin and Compose. Read this before changing code.
 
 | Path | What is there |
 | --- | --- |
-| `core/` | Plain Kotlin with no Android: how Linux is started, command blocks, the AI's contract and risk labels |
-| `app/.../shell/` | Linux installs, proot and real root, the Android shell, agents |
+| `core/` | Plain Kotlin with no Android: how Linux is started, unpacking images, the desktop's screen and touch, command blocks, the AI's contract and risk labels |
+| `app/.../shell/` | Linux installs, proot and real root, desktops, the Android shell, sets of tools, agents |
 | `app/.../term/` | Tabs and the look of the terminal |
 | `app/.../llm/` | The AI: the model on the phone, services by key, Hugging Face |
 | `app/.../Alerts.kt` | Notifications, and the answers to an agent's questions |
 | `app/.../ui/` | Screens. `Glass.kt`, `Pane.kt` and `Theme.kt` are shared with Pineapple: change both |
-| `app/src/shell/` | What appears inside Linux at `/usr/local/share/coconut`: zsh setup, `ask`, `checkpoint`, `connect`, the agent hook |
+| `app/src/shell/` | What appears inside Linux at `/usr/local/share/coconut`: zsh setup, `ask`, `checkpoint`, `connect`, `add`, `desktop`, the agent hook |
 | `app/src/main/cpp/root.c` | Runs as root. Enters the chroot, changes owners, removes |
 
 ## Rules
 
+- **Install through `bin/add`.** It knows apt and pacman. A command that names one of them breaks the other distributions.
+- **A desktop has no network port and no abstract socket.** Its screen is a file in the app's own storage.
 - **Register a feature before building it** in `docs/features.md`, with what must not go wrong.
 - **Nothing inside Linux may command the AI or the phone.** It can only put words in the box, open web links and ask questions. Whatever a program prints is data.
 - **Removing Linux must never reach `/sdcard`.** All mounts are made in a private namespace, and `root.c` refuses to remove if it sees a mount.

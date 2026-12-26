@@ -1,0 +1,28 @@
+#!/bin/bash
+# desktop xfce|lxqt|i3 WIDTHxHEIGHT DPI - runs a desktop on a screen that only the app can see.
+# Ends when the app closes this program's input, when you log out, or when the screen's program ends.
+kind=$1 size=${2:-1280x720} dpi=${3:-96} me=/usr/local/share/coconut
+[[ $size =~ ^[0-9]+x[0-9]+$ && $dpi =~ ^[0-9]+$ ]] || exit 2
+screen=/run/coconut/screen; n=1; while [ -e /tmp/.X$n-lock ] && kill -0 $(cat /tmp/.X$n-lock) 2>/dev/null; do n=$((n + 1)); done
+rm -f $screen /tmp/.X$n-lock /tmp/.X11-unix/X$n; mkdir -p -m 1777 /tmp/.X11-unix; mkdir -p -m 700 /tmp/run-desktop
+export DISPLAY=:$n XDG_RUNTIME_DIR=/tmp/run-desktop XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 NO_AT_BRIDGE=1 QT_FONT_DPI=$dpi
+# No network port and no abstract socket: other apps on the phone must not be able to see or steer it.
+Xvnc $DISPLAY -geometry $size -depth 24 -dpi $dpi -desktop Coconut -rfbport -1 -rfbunixpath $screen -rfbunixmode $([ -n "$COCONUT_ROOT" ] && echo 0666 || echo 0600) \
+  -SecurityTypes None -AlwaysShared -AcceptSetDesktopSize -nolisten tcp -nolisten local -FrameRate 60 -s 0 -dpms &
+x=$!
+end() { trap - EXIT TERM INT HUP; [ -n "$s" ] && kill -- -$s 2>/dev/null; kill $x 2>/dev/null; rm -f $screen; exit; }
+trap end EXIT TERM INT HUP
+for i in {1..100}; do [ -S /tmp/.X11-unix/X$n ] && break; kill -0 $x 2>/dev/null || exit 1; sleep 0.1; done
+echo "Xft.dpi: $dpi" | xrdb -merge 2>/dev/null
+case $kind in
+  xfce) go=startxfce4; export XDG_CURRENT_DESKTOP=XFCE ;;
+  lxqt) go=startlxqt; export XDG_CURRENT_DESKTOP=LXQt ;;
+  i3) go="i3 -c $me/desktop/i3" ; [ -f ~/.config/i3/config ] && go=i3 ;;
+  *) exit 2 ;;
+esac
+# Only defaults: whatever is changed in the desktop itself wins. Kali and Parrot bring their own look.
+. /etc/os-release
+case $kind$ID in xfcekali|xfceparrot) ;; *) export XDG_CONFIG_DIRS=$me/desktop/xdg:/etc/xdg:/usr/share ;; esac
+set -m; dbus-run-session -- $go & s=$!; set +m
+{ cat >/dev/null; kill $$; } <&0 &
+wait -n $x $s

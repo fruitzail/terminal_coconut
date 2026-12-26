@@ -1,0 +1,43 @@
+#!/bin/bash
+# add NAME... - installs packages, or one of the sets below, with whatever this Linux uses.
+set -o pipefail
+if command -v pacman >/dev/null; then
+  arch=1 keys=${COCONUT_KEYS:-/etc/pacman.d/gnupg}
+  get() {
+    # The image comes with a signing key everyone can download, so this phone makes its own before trusting anything.
+    if [ ! -e $keys/coconut ]; then
+      echo 'Making this phone'"'"'s own package key. This takes a minute.'
+      rm -rf "$keys" && pacman-key --init && pacman-key --populate && touch $keys/coconut || return 1
+    fi
+    pacman -Syu --needed --noconfirm "$@"
+  }
+else
+  arch=; export DEBIAN_FRONTEND=noninteractive
+  get() {
+    apt-get update || return 1
+    # With ? in front: only if this version of the distribution has it.
+    local n l=(); for n in "$@"; do case $n in \?*) n=${n#?}; [ -n "$(apt-cache policy "$n" 2>/dev/null | grep 'Candidate: [^(]')" ] || continue ;; esac; l+=("$n"); done
+    apt-get install -y --no-install-recommends "${l[@]}"
+  }
+fi
+. /etc/os-release
+pick() { if [ $arch ]; then echo "$2"; else echo "$1"; fi; }
+# Ubuntu 24.04 is too old for fastfetch.
+about() { [ "$ID$VERSION_ID" = ubuntu24.04 ] && echo neofetch || echo fastfetch; }
+want=()
+for n in "$@"; do case $n in
+  node) want+=(nodejs npm) ;;
+  python) want+=($(pick 'python3 python3-pip python3-venv' 'python python-pip')) ;;
+  build) want+=(git $(pick build-essential base-devel)) ;;
+  ssh) want+=($(pick openssh-client openssh)) ;;
+  screen) want+=($(pick 'tigervnc-standalone-server dbus-x11 dbus-daemon x11-xserver-utils shared-mime-info xdg-utils fonts-dejavu-core fonts-noto-color-emoji' 'tigervnc dbus shared-mime-info xdg-utils xorg-xrdb xorg-xsetroot ttf-dejavu noto-fonts-emoji')) ;;
+  xfce)
+    want+=($(pick 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd thunar mousepad ristretto' 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd mousepad ristretto'))
+    case $ID in kali) want+=(kali-themes desktop-base qterminal xfce4-cpugraph-plugin xfce4-genmon-plugin xfce4-pulseaudio-plugin xfce4-power-manager-plugins) ;; parrot) want+=(parrot-themes) ;; *) want+=(papirus-icon-theme $(pick 'arc-theme' 'arc-gtk-theme')) ;; esac ;;
+  lxqt) want+=($(pick 'lxqt-core lxqt-themes openbox qterminal pcmanfm-qt breeze-icon-theme papirus-icon-theme ?qt6-svg-plugins ?libqt5svg5' 'lxqt openbox breeze-icons papirus-icon-theme')) ;;
+  i3) want+=($(pick 'i3-wm i3status suckless-tools rxvt-unicode feh rofi' 'i3-wm i3status dmenu rxvt-unicode feh rofi') $(about)) ;;
+  show) want+=($(about) btop cmatrix) ;;
+  browser) want+=($(pick firefox-esr firefox)) ;;
+  *) want+=("$n") ;;
+esac; done
+get "${want[@]}"

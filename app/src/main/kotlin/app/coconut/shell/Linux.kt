@@ -9,12 +9,17 @@ import androidx.compose.runtime.setValue
 import app.coconut.Downloader
 import app.coconut.core.Bind
 import app.coconut.core.LinuxCommand
+import app.coconut.core.Pacman
 import app.coconut.core.TarExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.zip.GZIPInputStream
 
 sealed interface InstallState {
@@ -24,9 +29,24 @@ sealed interface InstallState {
     data object Ready : InstallState
 }
 
-enum class Distro(val id: String, val label: String, val detail: String, internal val entries: Float) {
-    UBUNTU("ubuntu", "Ubuntu 24.04", "General purpose, 30 MB download", 3413f),
-    KALI("kali", "Kali Linux", "Security tools, 53 MB download", 5656f),
+/** [image] is on Docker Hub. The names are kept in the settings and [id] names the files, so neither may change. */
+enum class Distro(val id: String, val label: String, val detail: String, val image: String, val pacman: Boolean = false, /** Shown before "More". */ val common: Boolean = false) {
+    KALI("kali", "Kali Linux", "Security tools, 53 MB download", "kalilinux/kali-rolling:latest", common = true),
+    ARCH("arch", "Arch Linux", "Always the newest, 201 MB download. Arch Linux ARM, packed by Menci", "menci/archlinuxarm:latest", pacman = true, common = true),
+    UBUNTU26("ubuntu26", "Ubuntu 26.04", "The newest long-term version, 41 MB download", "library/ubuntu:26.04", common = true),
+    UBUNTU("ubuntu", "Ubuntu 24.04", "The long-term version before it, 30 MB download", ""),
+    DEBIAN("debian", "Debian", "Small and steady, 50 MB download", "library/debian:stable"),
+    PARROT("parrot", "Parrot Security", "Security tools too, 190 MB download", "parrotsec/core:latest"),
+    ;
+
+    val installer get() = if (pacman) "pacman -S --noconfirm" else "apt-get install -y"
+    val security get() = this == KALI || this == PARROT
+}
+
+/** Counts what has been read, to show how far unpacking is. */
+private class Counted(input: InputStream, private val onRead: (Int) -> Unit) : FilterInputStream(input) {
+    override fun read() = super.read().also { if (it >= 0) onRead(1) }
+    override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, len).also { if (it > 0) onRead(it) }
 }
 
 /** One Linux userland: real arm64 binaries on the phone's own kernel, with proot, or on a rooted phone a chroot. */
@@ -40,7 +60,6 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
     /** Exists while the files belong to root. It is about the files, so it lives beside them and not in the settings. */
     private val rooted = File(base, "${distro.id}.root")
     private val tmp = File(context.cacheDir, "proot")
-    private val archive = File(context.cacheDir, "${distro.id}.tar.gz")
     private val helper = File(context.applicationInfo.nativeLibraryDir, LinuxCommand.HELPER).path
 
     var state by mutableStateOf<InstallState>(if (marker.exists()) InstallState.Ready else InstallState.Missing)
@@ -48,6 +67,9 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
     var realRoot by mutableStateOf(rooted.exists())
         private set
     val hasZsh get() = File(rootfs, "usr/bin/zsh").exists()
+
+    /** Whether a program is there. Links inside point to places that only exist inside, so they are not followed. */
+    fun has(program: String) = Files.exists(File(rootfs, "usr/bin/$program").toPath(), LinkOption.NOFOLLOW_LINKS)
 
     fun command(): LinuxCommand {
         tmp.mkdirs()
@@ -89,6 +111,9 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
         }
     }
 
+    /** Lets the app use something in the box that root made. */
+    fun openUp(file: File) { if (realRoot) runCatching { asRoot("label", file.path, box.path) } }
+
     private fun asRoot(vararg args: String) {
         val r = Exec.run(listOf(su() ?: throw IOException("This phone is not rooted"), "-c", (listOf(helper) + args).joinToString(" ", transform = LinuxCommand::quote)), timeoutSeconds = 600)
         if (r.exitCode != 0) throw IOException(r.output.lines().lastOrNull { it.isNotBlank() } ?: "Root was refused")
@@ -98,27 +123,29 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
         if (state is InstallState.Working) return
         try {
             state = InstallState.Working("Downloading", 0f)
-            if (!archive.exists()) {
-                val source = when (distro) {
-                    Distro.UBUNTU -> ImageSource(UBUNTU_URL, UBUNTU_SHA256)
-                    Distro.KALI -> DockerHub.rootfs("kalilinux/kali-rolling")
-                }
-                Downloader.fetch(source.url, archive, source.sha256, source.token) { state = InstallState.Working("Downloading", it) }
+            val layers = if (distro == Distro.UBUNTU) listOf(ImageSource(UBUNTU_URL, UBUNTU_SHA256, size = 1)) else distro.image.split(':').let { (repo, tag) -> DockerHub.rootfs(repo, tag) }
+            val archives = layers.map { File(context.cacheDir, "${distro.id}.${it.sha256.take(16)}.tar.gz") }
+            val all = layers.sumOf { it.size }.toFloat(); var before = 0L
+            layers.zip(archives).forEach { (l, file) ->
+                if (!file.exists()) Downloader.fetch(l.url, file, l.sha256, l.token) { state = InstallState.Working("Downloading", (before + it * l.size) / all) }
+                before += l.size
             }
             withContext(Dispatchers.IO) {
                 state = InstallState.Working("Unpacking", 0f)
                 remove(rootfs)
-                GZIPInputStream(archive.inputStream().buffered(1 shl 16), 1 shl 16).use { input ->
-                    TarExtractor(rootfs.toPath()).extract(input) { n ->
-                        if (n % 50 == 0) state = InstallState.Working("Unpacking", (n / distro.entries).coerceAtMost(1f))
+                val bytes = archives.sumOf { it.length() }.toFloat(); var read = 0L
+                archives.forEach { a ->
+                    GZIPInputStream(Counted(a.inputStream()) { read += it }, 1 shl 16).use { input ->
+                        TarExtractor(rootfs.toPath()).extract(input) { n -> if (n % 50 == 0) state = InstallState.Working("Unpacking", read / bytes) }
                     }
                 }
                 configure()
-                archive.delete()
+                // Also what is left of older downloads.
+                context.cacheDir.listFiles { f -> f.name.startsWith("${distro.id}.") }?.forEach { it.delete() }
                 marker.createNewFile()
                 state = InstallState.Working("Setting up zsh", null)
                 // Not worth failing over: without it there is bash, and the next tab tries again.
-                runCatching { exec(ZSH, 300) }
+                runCatching { exec(ZSH, 600) }
             }
             state = InstallState.Ready
         } catch (e: CancellationException) {
@@ -159,8 +186,9 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
         // Ships as a symlink into systemd's runtime directory, which does not exist here.
         File(rootfs, "etc/resolv.conf").let { it.delete(); it.writeText("") }
         File(rootfs, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
-        // apt normally drops to the _apt user, which needs real root.
-        File(rootfs, "etc/apt/apt.conf.d/99coconut").writeText("APT::Sandbox::User \"root\";\n")
+        // Both normally drop to a user of their own, which needs real root. pacman's look at free space needs the list of real mounts.
+        if (distro.pacman) File(rootfs, "etc/pacman.conf").let { it.writeText(Pacman.configure(it.readText())) }
+        else File(rootfs, "etc/apt/apt.conf.d").apply { mkdirs() }.resolve("99coconut").writeText("APT::Sandbox::User \"root\";\n")
         File(rootfs, "root/.hushlogin").createNewFile()
         // Android's numeric groups have no names here, and tools print a warning for each.
         val gids = Regex("""\d+""").findAll(File("/proc/self/status").readLines().first { it.startsWith("Groups:") }).map { it.value }
@@ -174,9 +202,11 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
     }
 
     companion object {
-        const val ZSH = "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends zsh"
-        /** `open`: a link. `ask`: words for the AI. `events`: what an agent is doing. `answers`: what the user decided. */
-        private val BOX = listOf("open", "ask", "events", "answers")
+        /** Installs packages by whichever way this Linux has. */
+        const val ADD = "${LinuxCommand.SHARE}/bin/add"
+        const val ZSH = "$ADD zsh"
+        /** `open`: a link. `ask`: words for the AI. `events`: what an agent is doing. `answers`: what the user decided. `desktop`: one has been installed. */
+        private val BOX = listOf("open", "ask", "events", "answers", "desktop")
         private const val UBUNTU_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
         private const val UBUNTU_SHA256 = "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
     }

@@ -19,12 +19,17 @@ import app.coconut.llm.Remote
 import app.coconut.llm.Safe
 import app.coconut.shell.Access
 import app.coconut.shell.AndroidShell
+import app.coconut.shell.Desk
+import app.coconut.shell.DeskState
+import app.coconut.shell.Desktop
 import app.coconut.shell.Distro
 import app.coconut.shell.InstallState
 import app.coconut.shell.Linux
 import app.coconut.term.Look
 import app.coconut.term.Sessions
+import app.coconut.ui.DeskSize
 import app.coconut.ui.GlassLook
+import app.coconut.ui.ScreenView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -33,7 +38,9 @@ import kotlin.reflect.KProperty
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
 class CoconutApp : Application() {
@@ -74,16 +81,60 @@ class CoconutApp : Application() {
 
     /** A program inside Linux wrote to one of the files in its box. Comes on another thread. */
     private fun heard(d: Distro, name: String, file: File) {
-        val text = if (name == "open" || name == "ask") file.readText().trim() else ""
+        val text = if (name == "open" || name == "ask" || name == "desktop") file.readText().trim() else ""
         scope.launch {
             when (name) {
                 "open" -> openLink(text)
                 // Only put in the box: whatever runs inside Linux must not be able to give the AI orders.
                 "ask" -> if (text.isNotEmpty()) assistant.waiting = text.take(4000)
                 "events" -> alerts.events(linuxes.getValue(d), file)
+                // Only the one that was asked for with a tap, and only once.
+                "desktop" -> awaited?.takeIf { it == d to text }?.let { (_, id) -> awaited = null; distro = d; openDesktop(Desk.entries.first { it.id == id }) }
             }
         }
     }
+
+    var deskSize by kept("deskSize", DeskSize.NORMAL, { n -> DeskSize.entries.find { it.name == n } }, { it.name })
+    /** Fingers work like a touchpad, and not where they touch. */
+    var deskPad by kept("deskPad", false, String::toBooleanStrictOrNull)
+    var deskWide by kept("deskWide", true, String::toBooleanStrictOrNull)
+    /** One at a time: they are heavy. */
+    var desktop by mutableStateOf<Desktop?>(null)
+        private set
+    /** Goes up each time a desktop should be shown. */
+    var deskShown by mutableStateOf(0)
+        private set
+    private var awaited: Pair<Distro, String>? = null
+
+    fun openDesktop(kind: Desk) {
+        val linux = linuxes.getValue(distro)
+        val now = desktop
+        if (now != null && now.linux == linux && now.kind == kind && now.state !is DeskState.Ended) { deskShown++; return }
+        now?.stop()
+        val m = resources.displayMetrics
+        val long = maxOf(m.widthPixels, m.heightPixels); val short = minOf(m.widthPixels, m.heightPixels)
+        val size = ScreenView.size(if (deskWide) long else short, if (deskWide) short else long, m.density, deskSize.times)
+        // Only one can use the socket of a Linux, so the next waits until the last is gone.
+        val start = { desktop = Desktop(linux, kind, size, cacheDir) { mainExecutor.execute { KeepAliveService.update(this, desktop = desktop?.state.let { it != null && it !is DeskState.Ended }) } }; deskShown++; KeepAliveService.update(this, desktop = true) }
+        if (now == null || now.state is DeskState.Ended) start() else scope.launch { now.ended(); start() }
+    }
+
+    private suspend fun Desktop.ended() = withTimeoutOrNull(8000) { while (state !is DeskState.Ended) delay(100) }
+
+    /** Before its files are removed or change hands, nothing may run in a Linux. */
+    suspend fun leave(d: Distro) {
+        sessions.tabs.filter { it.kind == d.id }.forEach(sessions::close)
+        desktop?.takeIf { it.linux.distro == d }?.let { closeDesktop(); it.ended() }
+    }
+
+    fun closeDesktop() { desktop?.stop(); desktop = null }
+
+    /** In a terminal, where it can be watched. It opens by itself afterwards. */
+    fun installDesktop(kind: Desk) { awaited = distro to kind.id; sessions.openLinux(linuxes.getValue(distro), kind.command, "Setup") }
+
+    fun install(d: Distro) = background { linuxes.getValue(d).install(); if (ready(d)) distro = d }
+
+    val installed get() = Distro.entries.filter(::ready)
 
     private val distroState by lazy { mutableStateOf(Distro.entries.find { it.name == prefs.getString("distro", null) } ?: Distro.KALI) }
     /** The Linux the assistant uses: the preferred one, or whichever is installed. */
@@ -115,7 +166,7 @@ class CoconutApp : Application() {
             scope = scope,
             backends = applicationInfo.nativeLibraryDir,
             modelPath = { models.selected?.let(models::path) },
-            systemPrompt = { Agent.systemPrompt(distro.label, access.label, linuxes.getValue(distro).realRoot, distro == Distro.KALI, freedom == Freedom.FULL) },
+            systemPrompt = { Agent.systemPrompt(distro.label, access.label, linuxes.getValue(distro).realRoot, distro.security, freedom == Freedom.FULL, distro.installer) },
             freedom = { freedom },
             careful = { careful },
             remote = ::remote,

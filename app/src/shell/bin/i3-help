@@ -1,0 +1,3 @@
+#!/bin/bash
+command -v fastfetch >/dev/null && fastfetch
+printf '\n  \e[1mSuper+Enter\e[0m terminal   \e[1mSuper+D\e[0m programs   \e[1mSuper+Q\e[0m close\n  \e[1mSuper+arrows\e[0m move between windows   \e[1mSuper+1..4\e[0m workspaces\n  Super is on the keys bar. A tap on the top bar opens the programs too.\n\n'

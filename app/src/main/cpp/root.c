@@ -1,7 +1,8 @@
-// Runs as root on rooted phones. Three jobs:
+// Runs as root on rooted phones. Four jobs:
 //   enter ROOTFS CWD SRC:DST... -- PROGRAM ARGS...   start a program inside, with the phone's real root
 //   own ROOTFS UID GID LIKE                          give every file to one owner, labelled like the file LIKE
 //   remove ROOTFS                                    delete it
+//   label FILE LIKE                                  let the app use a file that root made
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -115,6 +116,11 @@ int main(int argc, char **argv) {
         snprintf(at, sizeof at, "%s/tmp", root); if (uid == 0) chmod(at, 01777);
         snprintf(at, sizeof at, "%s/var/tmp", root); if (uid == 0) chmod(at, 01777);
     } else if (strcmp(argv[1], "remove") == 0) nftw(root, remove_one, 64, FTW_PHYS | FTW_DEPTH | FTW_MOUNT);
+    else if (argc == 4 && strcmp(argv[1], "label") == 0) {
+        // What root makes lacks the app's own label, and Android then keeps the app from using it.
+        label_size = lgetxattr(argv[3], "security.selinux", label, sizeof label);
+        if (label_size > 0 && lsetxattr(root, "security.selinux", label, label_size, 0) != 0) return fail(root);
+    }
     else { errno = EINVAL; return fail("usage"); }
     if (failures) { fprintf(stderr, "Coconut: %d files could not be changed\n", failures); return 1; }
     return 0;

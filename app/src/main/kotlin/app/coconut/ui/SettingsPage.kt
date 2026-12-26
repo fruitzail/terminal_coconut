@@ -171,7 +171,7 @@ private fun MakerSection(app: CoconutApp) {
 private fun FreedomSection(app: CoconutApp) = Group("What the AI may do", if (app.freedom == Freedom.FULL) "It can change and delete anything it reaches, and text it reads, such as a web page or a file from someone else, may mislead it. Small models make more mistakes." else null) {
     Freedom.entries.forEach { f -> Choice(f.label, f.detail, app.freedom == f) { app.freedom = f } }
     if (app.freedom == Freedom.FULL) Toggle("Stop before destructive commands", "Such as rm -r, dd and removing apps. It knows many of them, not all", app.careful) { app.careful = !app.careful }
-    if (Distro.entries.all(app::ready)) Distro.entries.forEach { d -> Choice("Work in ${d.label}", null, app.distro == d) { app.distro = d } }
+    if (app.installed.size > 1) app.installed.forEach { d -> Choice("Work in ${d.label}", null, app.distro == d) { app.distro = d } }
 }
 
 @Composable
@@ -185,10 +185,10 @@ private fun RootSection(app: CoconutApp) {
         ready.forEach { d ->
             val linux = app.linuxes.getValue(d)
             val working = (linux.state as? InstallState.Working)?.step
-            Toggle(d.label, working ?: "Changing this closes its tabs", linux.realRoot) {
+            Toggle(d.label, working ?: "Changing this closes its tabs and desktop", linux.realRoot) {
                 if (working == null) scope.launch {
                     said = null
-                    app.sessions.tabs.filter { it.kind == d.id }.forEach(app.sessions::close)
+                    app.leave(d)
                     runCatching { linux.useRealRoot(!linux.realRoot) }.onFailure { said = it.message }
                 }
             }
@@ -342,7 +342,7 @@ private fun LinuxSection(app: CoconutApp) {
     removing?.let { d ->
         AlertDialog(
             { removing = null },
-            { TextButton({ removing = null; app.sessions.tabs.filter { it.kind == d.id }.forEach(app.sessions::close); app.background { app.linuxes.getValue(d).reset() } }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+            { TextButton({ removing = null; app.background { app.leave(d); app.linuxes.getValue(d).reset() } }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
             title = { Text("Remove ${d.label}?") },
             text = { Text("Everything inside it is deleted, including your files in /root. Files in /sdcard are not touched.") },

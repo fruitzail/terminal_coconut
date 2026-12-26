@@ -7,20 +7,22 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class ImageSource(val url: String, val sha256: String, val token: String? = null)
+class ImageSource(val url: String, val sha256: String, val token: String? = null, val size: Long = 0)
 
-/** Finds the root filesystem of a single-layer official image. The layer's digest doubles as its checksum. */
+/** Finds the root filesystem of an image, as one or more archives to unpack over each other. The digest of each doubles as its checksum. */
 object DockerHub {
-    suspend fun rootfs(repo: String): ImageSource = withContext(Dispatchers.IO) {
+    suspend fun rootfs(repo: String, tag: String): List<ImageSource> = withContext(Dispatchers.IO) {
         val token = JSONObject(get("https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull")).getString("token")
         val base = "https://registry-1.docker.io/v2/$repo"
-        val platforms = JSONObject(get("$base/manifests/latest", token)).getJSONArray("manifests")
+        val platforms = JSONObject(get("$base/manifests/$tag", token)).getJSONArray("manifests")
         val arm64 = (0 until platforms.length()).map(platforms::getJSONObject)
             .firstOrNull { it.getJSONObject("platform").getString("architecture") == ARCH } ?: throw IOException("No image for this phone is published")
         val layers = JSONObject(get("$base/manifests/${arm64.getString("digest")}", token)).getJSONArray("layers")
-        if (layers.length() != 1) throw IOException("The image layout has changed. Update Coconut.")
-        val digest = layers.getJSONObject(0).getString("digest")
-        ImageSource("$base/blobs/$digest", digest.removePrefix("sha256:"), token)
+        (0 until layers.length()).map(layers::getJSONObject).map { l ->
+            if (!l.getString("mediaType").endsWith("gzip")) throw IOException("The image layout has changed. Update Coconut.")
+            val digest = l.getString("digest")
+            ImageSource("$base/blobs/$digest", digest.removePrefix("sha256:"), token, l.getLong("size"))
+        }
     }
 
     private fun get(url: String, token: String? = null): String {

@@ -1,8 +1,10 @@
 # Coconut
 
-A terminal for Android with Kali and Ubuntu inside, an AI that can use them, and a good shell from the first prompt.
+A terminal for Android with Linux inside, a desktop to go with it, an AI that can use them, and a good shell from the first prompt.
 
-- **Kali and Ubuntu.** The official images run directly on the phone's processor. Without root through proot; on a rooted phone, if you choose, in a chroot with the kernel's real root.
+- **Six kinds of Linux.** Kali, Arch, Ubuntu 26.04 and 24.04, Debian and Parrot, side by side. They run directly on the phone's processor. Without root through proot; on a rooted phone, if you choose, in a chroot with the kernel's real root.
+- **A real desktop.** XFCE with Kali's own look, LXQt or i3, shown inside the app. Touch works like a finger or like a touchpad, and a mouse and keyboard work too. Nothing else to install, and no port that other apps could reach.
+- **Ready-made sets.** Kali's top 10, web, password, wireless and forensic tools, or Python, Node.js and a compiler, with one tap.
 - **Commands are things.** Each command and its output is one item to copy, use again, or ask the AI about. After a failure, "Ask why" is one tap.
 - **An AI for security work.** A model on the phone, one of thousands from Hugging Face, or your own key for Claude, OpenAI, Gemini, Groq and others. It asks before each command, runs only what reads, or has full access: you choose.
 - **zsh that is ready.** Suggestions, coloring and completion, with a prompt that starts no programs. Your own `~/.zshrc` still wins.
@@ -36,7 +38,9 @@ Screens are rendered to `app/build/screens`. Set `FIXTURES` to a folder with `ro
 - `targetSdk` is 28, because newer targets may not execute downloaded programs. That rules out Google Play.
 - proot is not real root: no raw sockets, monitor mode, kernel modules or Docker. Real root adds raw sockets; monitor mode also needs a Wi-Fi chip and driver that allow it.
 - The labels on the AI's commands add friction. They are not a sandbox, and full access means what it says.
-- Command blocks work in Kali and Ubuntu. The Android and root shells and other computers don't send the marks.
+- Command blocks work inside Linux. The Android and root shells and other computers don't send the marks.
+- Desktops are drawn by the processor, without sound. GNOME needs systemd, which cannot run here, so it is not offered. Ubuntu offers Firefox only as a snap, which cannot run here either.
+- There is no official Arch image for arm64. The one used is built by Menci from Arch Linux ARM's packages, and each phone makes its own package key.
 - Uninstalling the app deletes everything inside Linux except files under `/sdcard`.
 
 ## Licence

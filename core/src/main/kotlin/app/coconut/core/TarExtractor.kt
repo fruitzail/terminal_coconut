@@ -46,6 +46,14 @@ class TarExtractor(private val root: Path) {
             longLink = null
             val mode = number(header, 100, 8).toInt()
             val target = resolve(name)
+            // A later layer of an image takes a file of an earlier one away by naming it, or empties a whole folder.
+            val leaf = name.trimEnd('/').substringAfterLast('/')
+            if (leaf.startsWith(".wh.")) {
+                if (leaf == ".wh..wh..opq") Files.list(target.parent).use { l -> l.toList().forEach(::remove) }
+                else leaf.removePrefix(".wh.").takeIf { it.isNotEmpty() && it != "." && it != ".." }?.let { remove(target.resolveSibling(it)) }
+                skip(input, size + padding(size))
+                continue
+            }
             when (type) {
                 '0', '\u0000', '7' -> {
                     replaceable(target)
@@ -70,6 +78,11 @@ class TarExtractor(private val root: Path) {
             onEntry(++count)
         }
         return count
+    }
+
+    /** Without following links, which could lead anywhere. */
+    private fun remove(what: Path) {
+        if (Files.exists(what, NOFOLLOW_LINKS)) Files.walk(what).use { s -> s.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
     }
 
     /** Rejects `..` and any parent that a previously extracted symlink points outside the root. */

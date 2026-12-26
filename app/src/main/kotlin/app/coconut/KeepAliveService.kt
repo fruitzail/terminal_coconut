@@ -10,7 +10,7 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 
-/** Keeps the process alive while a terminal is open or something is downloading, and only then. */
+/** Keeps the process alive while a terminal or desktop is open or something is downloading, and only then. */
 class KeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -21,6 +21,7 @@ class KeepAliveService : Service() {
         val text = when {
             terminals == 1 -> "1 terminal open"
             terminals > 1 -> "$terminals terminals open"
+            desktop -> "Desktop running"
             else -> "Downloading"
         }
         startForeground(1, Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle("Coconut")
@@ -44,12 +45,14 @@ class KeepAliveService : Service() {
         private const val CHANNEL = "running"
         private var terminals = 0
         private var jobs = 0
+        private var desktop = false
 
-        fun update(context: Context, terminals: Int = this.terminals, jobs: Int = 0) {
+        fun update(context: Context, terminals: Int = this.terminals, jobs: Int = 0, desktop: Boolean = this.desktop) {
             this.terminals = terminals
             this.jobs += jobs
+            this.desktop = desktop
             val intent = Intent(context, KeepAliveService::class.java)
-            if (this.terminals + this.jobs > 0) context.startForegroundService(intent) else context.stopService(intent)
+            if (this.terminals + this.jobs > 0 || desktop) context.startForegroundService(intent) else context.stopService(intent)
         }
     }
 }

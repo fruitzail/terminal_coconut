@@ -27,3 +27,10 @@ done
 cd "$W/p"; echo four > a; echo '{"prompt":"fix the bug, please"}' | "$B/coconut-hook" prompt
 is 'kept before a message' "$("$B/checkpoint" list | head -1 | cut -f3)" 'fix the bug, please'
 is 'odd address refused' "$("$B/connect" '-oProxyCommand=id' 22 || true)" 'That is not an address.'
+
+mkdir "$W/apt" "$W/pac" "$W/keys"; ln -s /usr/bin/true "$W/pac/pacman-key"
+printf '#!/bin/sh\n[ "$1" = update ] || echo "$@"\n' > "$W/apt/apt-get"; printf '#!/bin/sh\n[ "$2" = there ] && echo "  Candidate: 1" || echo "  Candidate: (none)"\n' > "$W/apt/apt-cache"; printf '#!/bin/sh\necho "$@"\n' > "$W/pac/pacman"; chmod +x "$W"/apt/* "$W/pac/pacman"
+is 'add with apt' "$(PATH="$W/apt:$PATH" "$B/add" build ssh '?there' '?missing' vim)" 'install -y --no-install-recommends git build-essential openssh-client there vim'
+(PATH="$W/pac:$PATH"; export COCONUT_KEYS="$W/keys/k"; mkdir "$W/keys/k"; touch "$W/keys/k/coconut"
+is 'add with pacman' "$("$B/add" node python build)" '-Syu --needed --noconfirm nodejs npm python python-pip git base-devel')
+is 'odd desktop size refused' "$("$B/desktop" xfce '1x1;id' 96; echo $?)" 2

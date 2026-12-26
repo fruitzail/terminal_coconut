@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,8 @@ import app.coconut.CoconutApp
 import app.coconut.core.Block
 import app.coconut.core.Blocks
 import app.coconut.shell.Coder
+import app.coconut.shell.Desk
+import app.coconut.shell.DeskState
 import app.coconut.shell.Distro
 import app.coconut.shell.InstallState
 import app.coconut.shell.Tool
@@ -261,13 +264,7 @@ private class ViewClient(private val view: TerminalView, private val look: Look,
 
 @Composable
 private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Color) {
-    val host = LocalView.current
-    @Composable fun key(label: String, name: String = label, armed: Boolean = false, onClick: () -> Unit) { val source = remember { MutableInteractionSource() }; Box(
-        Modifier.clip(morph(source, 12.dp, 22.dp, armed)).background(if (armed) accent else ink.copy(alpha = 0.09f))
-            .clickable(source, LocalIndication.current, onClickLabel = name) { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
-            .widthIn(min = 44.dp).height(44.dp).padding(horizontal = 10.dp),
-        Alignment.Center,
-    ) { Text(label, color = if (armed) (if (accent.luminance() > 0.4f) Color.Black else Color.White) else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) } }
+    @Composable fun key(label: String, name: String = label, armed: Boolean = false, onClick: () -> Unit) = KeyCap(label, name, armed, ink, accent, onClick)
     fun code(k: Int) { sessions.view?.handleKeyCode(k, mods.mask); mods.release() }
     fun char(c: Char) { sessions.view?.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, c.code, mods.ctrl, mods.alt); mods.release() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -294,22 +291,52 @@ private fun StartPage(app: CoconutApp) = StartContent(
     states = Distro.entries.associateWith { app.linuxes.getValue(it).state },
     root = app.shell.rootAvailable,
     onOpen = { app.sessions.openLinux(app.linuxes.getValue(it)) },
-    onInstall = { d -> app.background { app.linuxes.getValue(d).install(); if (app.ready(d)) app.distro = d } },
+    onInstall = app::install,
     onAndroid = app.sessions::openAndroid,
     onRoot = { app.shell.su?.let(app.sessions::openRoot) },
-    onCoder = { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command) },
-    background = Modifier,
     onTool = { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command) },
+    onCoder = { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command) },
+    distro = app.distro,
+    onDistro = { app.distro = it },
+    desktops = { Desktops(app) {} },
 )
+
+@Composable
+fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Distro) -> Unit, onInstall: (Distro) -> Unit, onAndroid: () -> Unit, onRoot: () -> Unit, onTool: (Tool) -> Unit, onCoder: (Coder) -> Unit = {}, distro: Distro = Distro.KALI, onDistro: (Distro) -> Unit = {}, desktops: @Composable () -> Unit = {}) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp), Arrangement.spacedBy(24.dp),
+) {
+    LargeTitle("Terminal", Modifier.padding(top = 24.dp))
+    LinuxGroup(states, onOpen, onInstall)
+    val ready = states.filterValues { it == InstallState.Ready }.keys
+    if (ready.isNotEmpty()) {
+        Inside(ready, distro, onDistro)
+        desktops()
+        CodersGroup(onCoder)
+        ToolsGroup(distro, onTool)
+    }
+    Group("This phone") {
+        Line("Android shell", "The phone's own commands") { TextButton(onAndroid) { Text("Open") } }
+        if (root) { Line("Root shell", "Full control, no safety net") { TextButton(onRoot) { Text("Open") } } }
+    }
+    Spacer(Modifier.navigationBarsPadding().height(72.dp))
+}
+
+/** Which Linux the things below are for. There is nothing to choose with only one. */
+@Composable
+fun Inside(ready: Collection<Distro>, distro: Distro, onDistro: (Distro) -> Unit) {
+    if (ready.size > 1) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Work in", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Connected(Distro.entries.filter { it in ready }, distro, { it.label }, Modifier.horizontalScroll(rememberScrollState()), onSelect = onDistro)
+    }
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Distro) -> Unit, onInstall: (Distro) -> Unit, onAndroid: () -> Unit, onRoot: () -> Unit, onTool: (Tool) -> Unit, onCoder: (Coder) -> Unit = {}, background: Modifier = Modifier) = Column(
-    background.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp), Arrangement.spacedBy(24.dp),
-) {
-    LargeTitle("Terminal", Modifier.padding(top = 24.dp))
-    Group("Linux", "Runs directly on your phone's processor, with no emulation and no root needed. Only test systems you have permission to test.") {
-        listOf(Distro.KALI, Distro.UBUNTU).forEach { d ->
+fun LinuxGroup(states: Map<Distro, InstallState>, onOpen: (Distro) -> Unit, onInstall: (Distro) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val shown = Distro.entries.filter { it in states && (all || it.common || states[it] != InstallState.Missing) }
+    Group("Linux", "Runs directly on your phone's processor, with no emulation and no root needed. Several can live side by side. Only test systems you have permission to test.") {
+        shown.forEach { d ->
             val s = states.getValue(d)
             Line(d.label, when (s) { is InstallState.Working -> s.step; is InstallState.Failed -> s.reason; InstallState.Ready -> "Installed"; InstallState.Missing -> d.detail },
                 leading = { Badge { Text(d.label.take(1), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } },
@@ -327,20 +354,31 @@ fun StartContent(states: Map<Distro, InstallState>, root: Boolean, onOpen: (Dist
                 }
             }
         }
+        val more = states.keys - shown.toSet()
+        if (more.isNotEmpty()) Line("More", more.joinToString { it.label }, { all = true })
     }
-    if (states.values.any { it == InstallState.Ready }) { CodersGroup(onCoder); ToolsGroup(onTool) }
-    Group("This phone") {
-        Line("Android shell", "The phone's own commands") { TextButton(onAndroid) { Text("Open") } }
-        if (root) { Line("Root shell", "Full control, no safety net") { TextButton(onRoot) { Text("Open") } } }
-    }
-    Spacer(Modifier.navigationBarsPadding().height(72.dp))
 }
 
 @Composable
-fun ToolsGroup(onTool: (Tool) -> Unit) = Group("Developer tools", "Opens a terminal and runs the publisher's own installer, so you can see every step.") {
-    Tool.entries.forEach { t ->
-        Line(t.label, t.detail) { TextButton({ onTool(t) }) { Text("Set up") } }
+fun Desktops(app: CoconutApp, onDone: () -> Unit) {
+    val linux = app.linuxes.getValue(app.distro); val now = app.desktop?.takeIf { it.state !is DeskState.Ended }
+    DesktopsGroup({ it.installed(linux) }, now?.takeIf { it.linux == linux }?.kind, { app.openDesktop(it); onDone() }, { app.installDesktop(it); onDone() }, app::closeDesktop)
+}
+
+@Composable
+fun DesktopsGroup(installed: (Desk) -> Boolean, running: Desk?, onOpen: (Desk) -> Unit, onInstall: (Desk) -> Unit, onClose: () -> Unit) =
+    Group("Desktop", "A whole Linux desktop inside this app, with no other app needed. Drawn by the processor, so it is not for games, and it has no sound. One runs at a time.") {
+        Desk.entries.forEach { d ->
+            Line(d.label, if (running == d) "Running" else d.detail) {
+                if (running == d) TextButton(onClose) { Text("Close") }
+                if (installed(d)) Button({ onOpen(d) }) { Text(if (running == d) "Show" else "Open") } else TextButton({ onInstall(d) }) { Text("Install") }
+            }
+        }
     }
+
+@Composable
+fun ToolsGroup(distro: Distro, onTool: (Tool) -> Unit) = Group("Ready-made sets", "From ${distro.label} itself, installed in a terminal so you can see every step. They take two to four times as much space as the download.") {
+    Tool.of(distro).forEach { t -> Line(t.label, t.detail) { TextButton({ onTool(t) }) { Text("Set up") } } }
 }
 
 @Composable

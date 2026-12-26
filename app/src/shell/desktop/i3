@@ -1,0 +1,49 @@
+# Coconut's i3. Put your own at ~/.config/i3/config and it is used instead.
+set $mod Mod4
+font pango:DejaVu Sans Mono 10
+# Not xterm: it can stop at /dev/tty, which a program without a terminal of its own cannot open here.
+set $term urxvt -fn 'xft:DejaVu Sans Mono:size=11' -letsp -1 -bg '#0d1e24' -fg '#dfe9e6' --color4 '#6ea8fe' --color12 '#9cc4ff' +sb -b 6
+exec --no-startup-id feh --no-fehbg --bg-fill /usr/local/share/coconut/desktop/coconut.jpg
+exec $term -e bash -lc '/usr/local/share/coconut/bin/i3-help; exec zsh -l'
+bindsym $mod+Return exec $term
+bindsym $mod+d exec --no-startup-id rofi -show drun
+bindsym $mod+q kill
+bindsym $mod+f fullscreen toggle
+bindsym $mod+space floating toggle
+bindsym $mod+h split h
+bindsym $mod+v split v
+bindsym $mod+Left focus left
+bindsym $mod+Right focus right
+bindsym $mod+Up focus up
+bindsym $mod+Down focus down
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Right move right
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Down move down
+bindsym $mod+1 workspace 1
+bindsym $mod+2 workspace 2
+bindsym $mod+3 workspace 3
+bindsym $mod+4 workspace 4
+bindsym $mod+Shift+1 move container to workspace 1
+bindsym $mod+Shift+2 move container to workspace 2
+bindsym $mod+Shift+3 move container to workspace 3
+bindsym $mod+Shift+4 move container to workspace 4
+bindsym $mod+Shift+e exit
+floating_modifier $mod
+default_border pixel 2
+gaps inner 10
+client.focused          #7ee0be #7ee0be #0d1e24 #7ee0be #7ee0be
+client.unfocused        #24383c #24383c #dfe9e6 #24383c #24383c
+client.focused_inactive #24383c #24383c #dfe9e6 #24383c #24383c
+bar {
+  status_command i3status -c /usr/local/share/coconut/desktop/i3status
+  position top
+  # A finger on the bar's empty part opens the list of programs.
+  bindsym button1 exec --no-startup-id rofi -show drun
+  colors {
+    background #0d1e24
+    statusline #dfe9e6
+    focused_workspace  #7ee0be #7ee0be #0d1e24
+    inactive_workspace #0d1e24 #0d1e24 #8fa5a1
+  }
+}

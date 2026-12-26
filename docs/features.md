@@ -20,10 +20,16 @@ Each row was written before the code. "Edge" is what must not go wrong.
 | Checkpoints | The files of a git project are kept before each message to Claude Code, or with `checkpoint` | Never touches the branch, the index or ignored files. Going back first keeps what is there now |
 | Servers | SSH, or mosh that survives changing networks; tmux on the other side keeps the session | An address can't smuggle in options |
 | Tabs come back | After Android closes the app: each tab's text and folder | Programs that were running are gone, and it says so |
+| More kinds of Linux | Kali, Arch, Ubuntu 26.04 and 24.04, Debian, Parrot, side by side | Images may have several layers, and a later one may take files away, but never outside its own folder. Installs from before keep their names. Arch's image holds a package key that anyone can download, so each phone makes its own first |
+| Ready-made sets | Kali's tool collections, and Python, Node.js, a compiler, Firefox or something to show off | The size is said first. A set appears only where the distribution has it |
+| Desktop | XFCE, LXQt or i3, full screen inside the app | No network port and no abstract socket, so no other app can see it. One at a time. It keeps running behind the terminal and ends when it is closed, when you log out, or with the app. A program inside can open the page only if you asked to install it, and can reach the clipboard only while you look |
+| Desktop by touch | Tap, drag, hold for the right button, two fingers to scroll; or like a touchpad. Mouse, keyboard, any language | The second tap of a double tap lands on the same dot. The keyboard doesn't shrink the desktop, it moves it so the pointer stays in sight |
 | Glass | The three looks and the colors of Pineapple | Gives up detail if the graphics chip is late |
 
 ## How it was checked
 
 Beyond the tests, version 0.3.0 was run on an Android 14 emulator (x86_64) with the real Kali image: installing, zsh with git, command blocks, a failure, tabs coming back, the assistant with a stand-in service including one approved command, a Claude Code question answered by the notification's button, and the root helper started as root.
 
-Not checked yet: a rooted phone (`su` apps differ, and so do their SELinux rules), a live Claude Code session, SSH and mosh against a server, real AI services with a key, models running on a phone, and the frame rate of the glass look on a phone.
+For 0.4.0, on the same emulator: i3 inside the app, installed with `add`, with typing, the keys bar, all sizes, upright and sideways, leaving it running and closing it with nothing left behind. XFCE with Kali's look and Firefox, LXQt and i3 were also run in a Kali chroot and drawn by the app's own screen code. All six images were fetched from Docker Hub or Ubuntu and unpacked for arm64 (`LIVE=1 IMAGES=kali,arch,ubuntu26,debian,parrot` with `ImagesTest`).
+
+Not checked yet: installing packages in Arch, Debian and Parrot (their servers could not be reached from the build machine), XFCE and LXQt under proot, how fast a desktop is on a phone, a desktop with real root, a rooted phone (`su` apps differ, and so do their SELinux rules), a live Claude Code session, SSH and mosh against a server, real AI services with a key, models running on a phone, and the frame rate of the glass look on a phone.

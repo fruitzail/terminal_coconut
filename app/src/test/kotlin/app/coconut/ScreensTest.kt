@@ -26,7 +26,19 @@ import app.coconut.core.Risk
 import app.coconut.core.Target
 import app.coconut.llm.Item
 import app.coconut.llm.Status
+import androidx.compose.foundation.background
+import app.coconut.shell.Desk
+import app.coconut.shell.DeskState
 import app.coconut.shell.Distro
+import app.coconut.shell.Tool
+import app.coconut.ui.DeskBar
+import app.coconut.ui.DeskSize
+import app.coconut.ui.DeskStatus
+import app.coconut.ui.DesktopsGroup
+import app.coconut.ui.Inside
+import app.coconut.ui.ScreenView
+import app.coconut.ui.ToolsGroup
+import androidx.compose.foundation.layout.Arrangement
 import app.coconut.shell.InstallState
 import app.coconut.term.Look
 import app.coconut.term.TermFont
@@ -80,6 +92,32 @@ class ScreensTest {
         rule.onAllNodes(androidx.compose.ui.test.hasText("Open"))[0].performClick()
         assertEquals(Distro.KALI, opened)
     }
+
+    @Test fun desktopsAndSets() {
+        var opened: Desk? = null; var chosen: Distro? = null
+        shot("start-desktops", true, null) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(20.dp)) {
+                Inside(listOf(Distro.KALI, Distro.ARCH, Distro.UBUNTU26), Distro.KALI) { chosen = it }
+                DesktopsGroup({ it != Desk.LXQT }, Desk.XFCE, { opened = it }, {}, {})
+                ToolsGroup(Distro.KALI) {}
+            }
+        }
+        rule.onNodeWithText("Show").performClick(); assertEquals(Desk.XFCE, opened)
+        rule.onNodeWithText("Arch Linux").performClick(); assertEquals(Distro.ARCH, chosen)
+        rule.onNodeWithText("Kali's top 10").assertExists()
+    }
+
+    @Test fun setsFitTheLinux() {
+        assertTrue(Tool.of(Distro.ARCH).none { "kali" in it.command }); assertTrue(Tool.BROWSER !in Tool.of(Distro.UBUNTU26))
+        assertEquals(setOf("UBUNTU", "KALI"), Distro.entries.map { it.name }.toSet() intersect setOf("UBUNTU", "KALI"))
+        assertEquals(1186 to 534, ScreenView.size(2400, 1080, 2.63f, 1.3f))
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-xhdpi") fun deskBar() = shot("desk-bar", true, null) {
+        Column(Modifier.fillMaxSize(), Arrangement.Bottom) { DeskBar(listOf(ScreenView.SUPER), DeskSize.NORMAL, false, true, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    }
+
+    @Test fun deskFailed() = shot("desk-failed", true, null) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) { DeskStatus(DeskState.Ended("The desktop did not start\nXvnc: command not found"), Desk.XFCE, {}, {}) } }
 
     private val chat = listOf(
         Item.User("What is using my storage?"),
