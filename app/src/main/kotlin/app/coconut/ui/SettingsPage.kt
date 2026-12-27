@@ -32,11 +32,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -84,13 +79,13 @@ fun SettingsPage(app: CoconutApp, onTerminal: () -> Unit) {
     BackHandler(part.isNotEmpty()) { part = "" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ if (part.isEmpty()) onTerminal() else part = "" }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            IconButton({ if (part.isEmpty()) onTerminal() else part = "" }) { Icon(Glyphs.Return, "Back") }
             LargeTitle(when (part) { "look" -> "Appearance"; "hub" -> "Find a model"; else -> "Settings" })
         }
-        if (part == "look") { AppLook(app); LookPanel(app.look); return@Column }
+        if (part == "look") { AppLook(app); LookPanel(app.look); FeelRows(); return@Column }
         if (part == "hub") { HubSearch(app.models, { app.background { app.models.download(it) } }, { w -> Hub.search(w, app.models.billions) }, Hub::files); return@Column }
         Group {
-            Line("Appearance", "${app.style.label}, ${app.look.font.label}, ${app.look.palette.name}", onClick = { part = "look" }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Line("Appearance", "${app.style.label}, ${app.look.font.label}, ${app.look.palette.name}", onClick = { part = "look" }) { Icon(Glyphs.Next, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         MakerSection(app)
         ModelSection(app) { part = "hub" }
@@ -162,7 +157,7 @@ private fun MakerSection(app: CoconutApp) {
                         }
                     }
                 }
-            }) { if (on) Icon(Icons.Default.Check, "In use", tint = MaterialTheme.colorScheme.primary) }
+            }) { if (on) Icon(Glyphs.Check, "In use", tint = MaterialTheme.colorScheme.primary) }
         }
     }
 }
@@ -262,7 +257,7 @@ private fun ModelSection(app: CoconutApp, onHub: () -> Unit) {
             val on = models.selected == m.file
             if (m.file in models.installed) Line(m.name, detail, source = source, action = Modifier.selectable(on, source, LocalIndication.current, role = Role.RadioButton) { models.select(m.file); app.maker = "" }, on = on) {
                 RadioButton(on, null)
-                IconButton({ app.assistant.unload(); models.delete(m.file) }, enabled = !app.assistant.busy) { Icon(Icons.Default.Delete, "Delete ${m.name}") }
+                IconButton({ app.assistant.unload(); models.delete(m.file) }, enabled = !app.assistant.busy) { Icon(Glyphs.Trash, "Delete ${m.name}") }
             } else Line(m.name, detail, below = { if (progress != null) LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) }) {
                 if (progress == null) TextButton({ app.background { models.download(m) } }) { Text("Get") } else Text("${(progress * 100).toInt()}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

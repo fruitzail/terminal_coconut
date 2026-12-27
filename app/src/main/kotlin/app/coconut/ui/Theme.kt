@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 
 /** The frame carries the color; everything else stays neutral so the terminal keeps the attention. */
 val SPACE_HUES = listOf(214f, 8f, 342f, 285f, 222f, 192f, 150f, 85f)
-val SPACE_COLORS = listOf("Sky", "Coral", "Rose", "Grape", "Ocean", "Lagoon", "Palm", "Lime")
+val SPACE_COLORS = listOf("Coconut", "Coral", "Rose", "Grape", "Ocean", "Lagoon", "Palm", "Lime")
 
 /** This one follows the phone's wallpaper (Material You). */
 const val WALLPAPER = 8
@@ -57,32 +57,31 @@ val hasWallpaperColors = Build.VERSION.SDK_INT >= 31
 private fun hue(space: Int) = if (space == OWN) 30f else SPACE_HUES[space.mod(SPACE_HUES.size)]
 /** In the order they are offered. */
 val COLOR_CHOICES = listOf(SKY, OWN) + SPACE_HUES.indices.drop(1) + if (hasWallpaperColors) listOf(WALLPAPER) else emptyList()
-fun colorName(space: Int) = when (space) { OWN -> "Coconut"; WALLPAPER -> "From your wallpaper"; else -> SPACE_COLORS[space.mod(SPACE_COLORS.size)] }
+fun colorName(space: Int) = when (space) { OWN -> "Coconut, tinted"; WALLPAPER -> "From your wallpaper"; else -> SPACE_COLORS[space.mod(SPACE_COLORS.size)] }
 
-/** The look everything starts with: the sky itself, with frosted cards over it. After Antigravity's (antigravity.google). */
+/** The look everything starts with: white or black, quiet cards, and the fruit's own color. */
 const val SKY = 0
-/** The app's own color. */
+/** The app's own color over the whole page. */
 const val OWN = 9
-private val Ink = Color(0xFF121317); private val Deep = Color(0xFF0F173A)
 internal val SkyDay = lightColorScheme(
-    primary = Ink, onPrimary = Color.White, primaryContainer = Color(0xFFBBE2FF), onPrimaryContainer = Deep,
-    secondary = Color(0xFF1F5FD0), onSecondary = Color.White, secondaryContainer = Color(0xFFCFE6FF), onSecondaryContainer = Deep,
-    tertiary = Color(0xFF1F5FD0), onTertiary = Color.White, tertiaryContainer = Color(0xFFCDE9FF), onTertiaryContainer = Deep,
-    background = Color(0xFFA6D8FE), onBackground = Ink, surface = Color(0xFFDDF0FF), onSurface = Ink,
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF5FBFF), surfaceContainer = Color(0xFFF5FBFF), surfaceContainerHigh = Color(0xFFE3F1FF), surfaceContainerHighest = Color(0xFFCFE4FA),
-    onSurfaceVariant = Color(0xFF2B3A55), outline = Color(0xFF45566F), outlineVariant = Color(0xFFBBD5EE), error = Color(0xFFB3261E), errorContainer = Color(0xFFFFE1DE), onErrorContainer = Color(0xFF5C0F0A),
+    primary = Color(0xFF0A6C43), onPrimary = Color.White, primaryContainer = Color(0xFFCDEFDC), onPrimaryContainer = Color(0xFF002112),
+    secondary = Color(0xFF0A6C43), onSecondary = Color.White, secondaryContainer = Color(0xFFCDEFDC), onSecondaryContainer = Color(0xFF002112),
+    tertiary = Color(0xFF0A6C43), onTertiary = Color.White, tertiaryContainer = Color(0xFFCDEFDC), onTertiaryContainer = Color(0xFF002112),
+    background = Color(0xFFFFFFFF), onBackground = Color(0xFF1F1F1F), surface = Color.White, onSurface = Color(0xFF1F1F1F),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF1F5F2), surfaceContainer = Color(0xFFF1F5F2), surfaceContainerHigh = Color(0xFFE5ECE7), surfaceContainerHighest = Color(0xFFDAE3DD),
+    onSurfaceVariant = Color(0xFF444746), outline = Color(0xFF747775), outlineVariant = Color(0xFFDCE4DF), error = Color(0xFFB3261E), errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
 )
 internal val SkyNight = darkColorScheme(
-    primary = Color(0xFFF8F9FC), onPrimary = Ink, primaryContainer = Color(0xFF214A8C), onPrimaryContainer = Color(0xFFDCEEFF),
-    secondary = Color(0xFF8FC6FF), onSecondary = Deep, secondaryContainer = Color(0xFF1B3568), onSecondaryContainer = Color(0xFFDCEEFF),
-    tertiary = Color(0xFF8FC6FF), onTertiary = Deep, tertiaryContainer = Color(0xFF1F447F), onTertiaryContainer = Color(0xFFDCEEFF),
-    background = Color(0xFF071130), onBackground = Color(0xFFF2F7FF), surface = Color(0xFF0C1A42), onSurface = Color(0xFFF2F7FF),
-    surfaceContainerLowest = Color(0xFF050B22), surfaceContainerLow = Color(0xFF162755), surfaceContainer = Color(0xFF162755), surfaceContainerHigh = Color(0xFF1D3166), surfaceContainerHighest = Color(0xFF294079),
-    onSurfaceVariant = Color(0xFFC2D3EE), outline = Color(0xFF8DA3C8), outlineVariant = Color(0xFF2C4176), error = Color(0xFFFFA59D), errorContainer = Color(0xFF6B1F2A), onErrorContainer = Color(0xFFFFE1DE),
+    primary = Color(0xFF8FDDB2), onPrimary = Color(0xFF00391F), primaryContainer = Color(0xFF174A33), onPrimaryContainer = Color(0xFFCDEFDC),
+    secondary = Color(0xFF8FDDB2), onSecondary = Color(0xFF00391F), secondaryContainer = Color(0xFF174A33), onSecondaryContainer = Color(0xFFCDEFDC),
+    tertiary = Color(0xFF8FDDB2), onTertiary = Color(0xFF00391F), tertiaryContainer = Color(0xFF174A33), onTertiaryContainer = Color(0xFFCDEFDC),
+    background = Color.Black, onBackground = Color(0xFFE3E3E3), surface = Color(0xFF17181B), onSurface = Color(0xFFE3E3E3),
+    surfaceContainerLowest = Color(0xFF050506), surfaceContainerLow = Color(0xFF1E1F22), surfaceContainer = Color(0xFF1E1F22), surfaceContainerHigh = Color(0xFF2A2B2F), surfaceContainerHighest = Color(0xFF36373B),
+    onSurfaceVariant = Color(0xFFB4B8BC), outline = Color(0xFF8E918F), outlineVariant = Color(0xFF34363A), error = Color(0xFFF2B8B5), errorContainer = Color(0xFF601410), onErrorContainer = Color(0xFFF9DEDC),
 )
 
 @Composable
-fun swatch(space: Int): Color = if (space == WALLPAPER && Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(LocalContext.current).primary else if (space == SKY) Color(0xFF3186FF) else Color.hsl(hue(space), 0.72f, 0.56f)
+fun swatch(space: Int): Color = if (space == WALLPAPER && Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(LocalContext.current).primary else if (space == SKY) Color(0xFF1FB870) else Color.hsl(hue(space), 0.72f, 0.56f)
 
 /** Material You colours, arranged so the frame is the strongest surface, as in the built-in colours. */
 @RequiresApi(31)
@@ -93,12 +92,24 @@ private fun wallpaperScheme(context: Context, dark: Boolean): ColorScheme =
 /** The frame colour, animated between spaces. Read it while drawing so a change repaints without recomposing. */
 val LocalFrame = staticCompositionLocalOf<State<Color>> { error("No theme") }
 
+/** Google Sans Flex (SIL Open Font License), with the Latin letters and the weights we use. Other scripts are written in the phone's own font. */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+internal val Sans = androidx.compose.ui.text.font.FontFamily(listOf(300, 400, 500, 600, 700).map { w -> androidx.compose.ui.text.font.Font(app.coconut.R.font.sans, androidx.compose.ui.text.font.FontWeight(w), variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w))) })
+
+/** Material spaces its small text widely. Closer letters read calmer in lists. */
+private val Letters = androidx.compose.material3.Typography().run {
+    fun androidx.compose.ui.text.TextStyle.close(by: Float = 0f) = copy(fontFamily = Sans, letterSpacing = by.sp)
+    copy(displayLarge = displayLarge.close(), displayMedium = displayMedium.close(), displaySmall = displaySmall.close(), headlineLarge = headlineLarge.close(), headlineMedium = headlineMedium.close(), headlineSmall = headlineSmall.close(), titleLarge = titleLarge.close(), titleMedium = titleMedium.close(), titleSmall = titleSmall.close(),
+        bodyLarge = bodyLarge.close(), bodyMedium = bodyMedium.close(), bodySmall = bodySmall.close(), labelLarge = labelLarge.close(), labelMedium = labelMedium.close(), labelSmall = labelSmall.close(0.1f))
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CoconutTheme(space: Int, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val h = hue(space)
     val t = (h + 70f) % 360f
     val context = LocalContext.current
+    Feel.load(context)
     val configuration = LocalConfiguration.current // Changes when the wallpaper colours do.
     val scheme = remember(space, dark, configuration) {
         if (space == WALLPAPER && Build.VERSION.SDK_INT >= 31) wallpaperScheme(context, dark) else if (space == SKY) (if (dark) SkyNight else SkyDay) else if (dark) darkColorScheme(
@@ -123,13 +134,14 @@ fun CoconutTheme(space: Int, dark: Boolean = isSystemInDarkTheme(), content: @Co
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
+        typography = Letters,
         shapes = Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp)),
-    ) { CompositionLocalProvider(LocalFrame provides frame, androidx.compose.foundation.LocalIndication provides if (space == SKY) Bloom() else Bloom(listOf(scheme.tertiary, scheme.secondary)), LocalContentColor provides scheme.onBackground, content = content) }
+    ) { CompositionLocalProvider(LocalFrame provides frame, androidx.compose.foundation.LocalIndication provides if (!Feel.light) androidx.compose.material3.ripple() else if (space == SKY) Bloom() else Bloom(listOf(scheme.tertiary, scheme.secondary)), LocalContentColor provides scheme.onBackground, content = content) }
 }
 
 @Composable
 fun LargeTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.semantics { heading() }, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+    Text(text, modifier.semantics { heading() }, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
 
 /** Inset grouped section with an optional header and footnote. */
 @Composable

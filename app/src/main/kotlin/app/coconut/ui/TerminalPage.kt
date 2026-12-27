@@ -38,11 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -128,7 +123,7 @@ fun TerminalPage(app: CoconutApp, onOver: (Over) -> Unit, onPage: (Page) -> Unit
         val speak = rememberMicrophone(voice, "Coconut") { voice.listen { heard, _ -> tab.session.write(Dictation.command(heard.first())) } }
         DisposableEffect(tab) { voice.unheard = null; onDispose { voice.stop() } }
         androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { voice.stop() }
-        voice.unheard?.let { Pane(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), 24f) { Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); IconButton({ voice.unheard = null }) { Icon(Icons.Default.Close, "Dismiss", Modifier.size(18.dp)) } } } }
+        voice.unheard?.let { Pane(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), 24f) { Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); IconButton({ voice.unheard = null }) { Icon(Glyphs.Close, "Dismiss", Modifier.size(18.dp)) } } } }
         if (voice.hears != Hears.NOTHING) Pane(Modifier.fillMaxWidth().then(if (typing) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 12.dp, vertical = 8.dp), 30f, MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
                 if (voice.saying.isNotEmpty()) Text(Dictation.command(voice.saying), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
@@ -150,14 +145,14 @@ private fun Trouble(b: Block, onClose: () -> Unit, onAsk: () -> Unit) = Pane(Mod
         Text("Failed with code ${b.exit}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         TextButton(onAsk) { Text("Ask why") }
         TextButton({ copy(b.output.ifEmpty { b.command }) }) { Text("Copy") }
-        IconButton(onClose) { Icon(Icons.Default.Close, "Dismiss", Modifier.size(18.dp)) }
+        IconButton(onClose) { Icon(Glyphs.Close, "Dismiss", Modifier.size(18.dp)) }
     }
 }
 
 /** The one bar: which tab this is, the AI and everything else. Swipe the name to go to the next tab. */
 @Composable
 fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver: (Over) -> Unit, onPage: (Page) -> Unit, modifier: Modifier = Modifier, onSpeak: (() -> Unit)? = null) = Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp, inner = if (MaterialTheme.colorScheme.sky) Modifier.tide(tab == null || tab.mood == Mood.WORKING) else Modifier) {
+    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp, inner = if (MaterialTheme.colorScheme.sky) Modifier.tide(tab?.mood == Mood.WORKING) else Modifier) {
         Row(Modifier.height(60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val step by rememberUpdatedState(onStep)
             var pull by remember { mutableFloatStateOf(0f) }
@@ -176,7 +171,7 @@ fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver
             }
             if (onSpeak != null) IconButton(onSpeak) { Icon(Glyphs.Mic, "Speak a command") }
             IconButton({ onPage(Page.ASSISTANT) }) { Icon(Glyphs.Spark, "Assistant") }
-            IconButton({ onOver(Over.MENU) }) { Icon(Icons.Default.Menu, "Menu") }
+            IconButton({ onOver(Over.MENU) }) { Icon(Glyphs.Menu, "Menu") }
         }
     }
 }
@@ -188,7 +183,7 @@ fun home(folder: String) = if (folder == "/root") "~" else if (folder.startsWith
 private fun Count(n: Int, tab: Tab?, elsewhere: Boolean) = Box(Modifier.size(36.dp).semantics { contentDescription = "$n tabs" + if (elsewhere) ". Another tab needs you" else "" }, Alignment.Center) {
     val waiting = tab?.mood == Mood.WAITING || elsewhere
     Box(Modifier.size(28.dp).clip(CircleShape).background(if (waiting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), Alignment.Center) {
-        if (n == 0) Icon(Icons.Default.Add, null, Modifier.size(18.dp)) else Text("$n", color = if (waiting) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+        if (n == 0) Icon(Glyphs.Plus, null, Modifier.size(18.dp)) else Text("$n", color = if (waiting) MaterialTheme.colorScheme.onPrimary else LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
     }
     if (tab != null && (tab.mood == Mood.WORKING || tab.now != null && tab.mood == Mood.NONE)) CircularProgressIndicator(Modifier.size(36.dp), strokeWidth = 2.dp)
 }

@@ -28,9 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -120,7 +117,7 @@ private fun Handle(open: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(Modifier.size(72.dp, 32.dp).clickable(source, null, onClickLabel = if (open) "Hide the keys" else "Show the keys", onClick = onClick), Alignment.BottomCenter) {
         Box(Modifier.size(56.dp, 20.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)).background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
-            Icon(if (open) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp, if (open) "Hide the keys" else "Show the keys", Modifier.size(18.dp), tint = Color.White)
+            Icon(if (open) Glyphs.Down else Glyphs.Up, if (open) "Hide the keys" else "Show the keys", Modifier.size(18.dp), tint = Color.White)
         }
     }
 }

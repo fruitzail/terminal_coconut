@@ -24,11 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -124,7 +119,7 @@ fun TabList(tabs: List<Tab>, current: Tab?, onOpen: (Tab) -> Unit, onClose: (Tab
     tabs.forEach { t ->
         Line(t.name, listOfNotNull(when (t.mood) { Mood.WAITING -> "Needs you"; Mood.WORKING -> "Working"; Mood.DONE -> "Done"; Mood.NONE -> null }, t.folder?.let(::home) ?: t.title).joinToString(" · "), { onOpen(t) }, on = t == current,
             leading = { Box(Modifier.size(10.dp).background(when (t.mood) { Mood.WAITING -> MaterialTheme.colorScheme.primary; Mood.WORKING -> MaterialTheme.colorScheme.tertiary; else -> Color.Transparent }, CircleShape)) }) {
-            IconButton({ onClose(t) }) { Icon(Icons.Default.Close, "Close ${t.name}") }
+            IconButton({ onClose(t) }) { Icon(Glyphs.Close, "Close ${t.name}") }
         }
     }
 }
@@ -146,10 +141,10 @@ private fun Menu(app: CoconutApp, go: (Over) -> Unit, onPage: (Page) -> Unit) {
         if (tab != null) {
             Line("Links", null, { go(Over.LINKS) }, leading = { Mark(Glyphs.Link) })
             Line("Copy the whole screen", null, { copy(app.sessions.recentOutput(200_000)); go(Over.NONE) }, leading = { Mark(Glyphs.Blocks) })
-            Line("Reset terminal", "If the text looks scrambled", { tab.session.reset(); go(Over.NONE) }, leading = { Mark(Icons.Default.Refresh) })
+            Line("Reset terminal", "If the text looks scrambled", { tab.session.reset(); go(Over.NONE) }, leading = { Mark(Glyphs.Reload) })
         }
         Line("Appearance", "${app.look.font.label}, ${app.look.palette.name}", { go(Over.LOOK) }, leading = { Mark(Glyphs.Look) })
-        Line("Settings", null, { go(Over.NONE); onPage(Page.SETTINGS) }, leading = { Mark(Icons.Default.Settings) })
+        Line("Settings", null, { go(Over.NONE); onPage(Page.SETTINGS) }, leading = { Mark(Glyphs.Settings) })
     }
 }
 
@@ -201,7 +196,7 @@ private fun ColumnScope.Servers(app: CoconutApp, close: () -> Unit) {
     Title("Servers")
     if (!app.ready(app.distro)) return NoLinux()
     if (app.servers.isNotEmpty()) Group { app.servers.forEach { s ->
-        Line(s.name, s.address + (if (s.port != 22) ":${s.port}" else "") + if (s.mosh) " · mosh" else "", { app.sessions.openLinux(linux, s.command, s.name); close() }, leading = { Mark(Glyphs.Server) }) { IconButton({ app.servers -= s }) { Icon(Icons.Default.Delete, "Remove ${s.name}") } }
+        Line(s.name, s.address + (if (s.port != 22) ":${s.port}" else "") + if (s.mosh) " · mosh" else "", { app.sessions.openLinux(linux, s.command, s.name); close() }, leading = { Mark(Glyphs.Server) }) { IconButton({ app.servers -= s }) { Icon(Glyphs.Trash, "Remove ${s.name}") } }
     } }
     val new = Server.parse(address, name, mosh, tmux)
     Group("Add one", "The first time you sign in with the server's password. A key made on this phone is then added there and used from then on.") {

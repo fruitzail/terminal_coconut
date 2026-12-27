@@ -27,8 +27,10 @@ Each row was written before the code. "Edge" is what must not go wrong.
 | Glass | The three looks and the colors of Pineapple | Gives up detail if the graphics chip is late |
 | Speaking a command | The microphone on the bar and the "speak" key write what was said on the prompt | Enter is never pressed for the user. One line, no full stop, no capital a sentence would have. Symbols are often heard as words, so it is there to be checked |
 | Speaking to the assistant | The words wait in the field | Ends when the speaker does, against the noise around. Heard by Mango on this phone if it has a voice, else by a provider that hears and whose key is kept (Groq, OpenAI, Mistral, Gemini), else by the phone's own recognizer. Recordings are never kept |
-| Sky | The page is a sky, cards are frosted, the bar has soft colors | They pass by only on the start page and while a program works. Still if animations are off |
-| Touch leaves a light | A color spreads from the finger and fades. In the sky theme it is one of four colors in turn, elsewhere the theme's own | Still if animations are off |
+| One light | Pages are plain white or black. A glow stands at the foot of the page, behind the bar: palm green by day, deep green with fine dots by night. It rises once when the app opens, comes to the finger and goes home when it lifts | Touches are only watched, never taken. Nothing is drawn while it rests, or while a finger holds still. Still if animations or "Light where I touch" are off. Only in the app's own color |
+| Touch leaves a light | A light in the fruit's color spreads from the finger and fades. Settings, Touch and voice, Light where I touch turns it off, and then it is the grey ripple | A quick tap is still seen |
+| Font and icons | Google Sans Flex comes with the app (247 KB), icons are Material Symbols in outline, weight 300 | Scripts the font does not have, such as Hindi, are written in the phone's own |
+| Looks for the voice | Dots, Wave, Bars or Glow, under Touch and voice | The choice is shown moving, with a voice that isn't there. Still if animations are off |
 
 ## How it was checked
 

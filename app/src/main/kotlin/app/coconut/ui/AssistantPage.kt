@@ -10,7 +10,6 @@ import ly.anoma.hex.speech.Tidy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -34,9 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -86,7 +82,7 @@ fun AssistantContent(
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), list, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to the terminal") }; LargeTitle("Assistant") }
+                Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onBack) { Icon(Glyphs.Return, "Back to the terminal") }; LargeTitle("Assistant") }
                 if (items.isNotEmpty() || page != null) TextButton(onClear) { Text(if (page != null) "Done" else "Clear") }
             }
         }
@@ -184,11 +180,11 @@ private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit
         VoiceStrip({ voice.level }, { voice.beat }, hears == Hears.WRITING, voice::stop, voice::finish, Modifier.fillMaxWidth())
     } else Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         TextField(
-            text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).then(if (MaterialTheme.colorScheme.sky) Modifier.tide(round = 26f) else Modifier), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
+            text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
         )
-        if (busy) FilledIconButton(onStop) { Icon(Icons.Default.Close, "Stop") }
+        if (busy) FilledIconButton(onStop) { Icon(Glyphs.Close, "Stop") }
         else if (text.isBlank() && listen != null) FilledIconButton(listen) { Icon(Glyphs.Mic, "Speak") }
-        else FilledIconButton({ onSend(text.trim()); text = "" }, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+        else FilledIconButton({ onSend(text.trim()); text = "" }, enabled = text.isNotBlank()) { Icon(Glyphs.Send, "Send") }
     }
 }
