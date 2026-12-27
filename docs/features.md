@@ -29,7 +29,7 @@ Each row was written before the code. "Edge" is what must not go wrong.
 | Speaking to the assistant | The words wait in the field | Ends when the speaker does, against the noise around. Heard by Mango on this phone if it has a voice, else by a provider that hears and whose key is kept (Groq, OpenAI, Mistral, Gemini), else by the phone's own recognizer. Recordings are never kept |
 | One light | Pages are plain white or black. A glow stands at the foot of the page, behind the bar: palm green by day, deep green with fine dots by night. It rises once when the app opens, comes to the finger and goes home when it lifts. Every other color has the same in its own hue, the wallpaper's too | Touches are only watched, never taken. Nothing is drawn while it rests, or while a finger holds still. Still if animations or "Light where I touch" are off. Only in the app's own color |
 | Touch leaves a light | A light in the fruit's color spreads from the finger and fades. Settings, Touch and voice, Light where I touch turns it off, and then it is the grey ripple | A quick tap is still seen |
-| Font and icons | Inter comes with the app (257 KB), semi-bold for titles, icons are Material Symbols in outline, weight 300 | Scripts the font does not have, such as Hindi, are written in the phone's own |
+| Font and icons | Inter comes with the app (257 KB), semi-bold for titles, icons are Lucide, one line of one width (`tools/glyphs.py`) | Scripts the font does not have, such as Hindi, are written in the phone's own |
 | Looks for the voice | Dots, Wave, Bars or Glow, under Touch and voice | The choice is shown moving, with a voice that isn't there. Still if animations are off |
 
 ## How it was checked

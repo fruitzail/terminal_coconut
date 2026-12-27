@@ -22,7 +22,7 @@ private val CREDITS = listOf(
     Triple("Foundation-Sec", "Cisco Foundation AI. Downloaded when you ask", "https://huggingface.co/fdtn-ai"),
     Triple("Hex", "The listening strip and the rules that tidy speech. Christopher Langton. MIT", "https://github.com/anomalyco/hex"),
     Triple("Inter", "Rasmus Andersson. SIL Open Font License 1.1. The font", "https://github.com/rsms/inter"),
-    Triple("Material Symbols", "Google. Apache 2.0. The icons", "https://fonts.google.com/icons"),
+    Triple("Lucide", "ISC and MIT. The icons", "https://lucide.dev"),
     Triple("Gemini", "Google. The look follows its Android app, in our own drawing", "https://gemini.google.com"),
     Triple("Moshi", "Gave the idea of approving an agent from a notification", "https://apps.apple.com/app/id6757859949"),
     Triple("T3 Code", "Gave the idea of one place for agents, with checkpoints", "https://github.com/pingdotgg/t3code"),

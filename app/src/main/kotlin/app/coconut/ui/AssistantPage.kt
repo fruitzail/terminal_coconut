@@ -133,7 +133,7 @@ private fun Intro(hasModel: Boolean, here: Boolean, freedom: Freedom, onNeedMode
 @Composable
 private fun CommandCard(c: Item.Command, linux: String, last: Boolean, onApprove: () -> Unit, onDecline: () -> Unit) {
     val danger = c.risk == Risk.DESTRUCTIVE
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(10.dp)) {
             Text(if (c.proposal.target == Target.LINUX) linux else "Android", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectionContainer { Text(c.proposal.command, fontFamily = FontFamily.Monospace, fontSize = 15.sp) }
@@ -180,7 +180,7 @@ private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit
         VoiceStrip({ voice.level }, { voice.beat }, hears == Hears.WRITING, voice::stop, voice::finish, Modifier.fillMaxWidth())
     } else Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         TextField(
-            text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
+            text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).card(RoundedCornerShape(26.dp)), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
         )
         if (busy) FilledIconButton(onStop) { Icon(Glyphs.Close, "Stop") }
