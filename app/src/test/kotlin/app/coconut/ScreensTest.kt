@@ -140,6 +140,17 @@ class ScreensTest {
         StartContent(mapOf(Distro.UBUNTU to InstallState.Working("Unpacking", 0.62f), Distro.KALI to InstallState.Ready), true, {}, {}, {}, {}, {})
     }
 
+    /** Every color must have its glow at the foot of the page. */
+    private fun glows(hue: Int, dark: Boolean, name: String) {
+        shot(name, dark, null, hue) {}; val b = android.graphics.BitmapFactory.decodeFile("build/screens/$name.png"); val foot = b.getPixel(b.width / 2 + 3, b.height - 6); val top = b.getPixel(b.width / 2 + 3, b.height / 4)
+        val far = listOf(16, 8, 0).sumOf { kotlin.math.abs((foot shr it and 255) - (top shr it and 255)) }; org.junit.Assert.assertTrue("$name: $far", far > 40)
+    }
+    @Test fun glowOther() = glows(4, false, "glow-other")
+    @Test fun glowOtherDark() = glows(2, true, "glow-other-dark")
+    @Test fun glowWallpaper() = glows(app.coconut.ui.WALLPAPER, false, "glow-wallpaper")
+    @Test fun glowWallpaperDark() = glows(app.coconut.ui.WALLPAPER, true, "glow-wallpaper-dark")
+    @Test fun glowTinted() = glows(app.coconut.ui.OWN, false, "glow-tinted")
+
     @Test fun reading() = shot("reading", false, null) { AssistantContent(emptyList(), null, false, true, "Ubuntu 24.04", {}, {}, {}, {}, {}, {}, app.coconut.llm.SharedPage("Pineapple - Wikipedia", "text")) }
 
     @Test fun assistantDark() = shot("assistant-dark", true, null) { AssistantContent(chat, null, false, true, "Kali Linux", {}, {}, {}, {}, {}, {}, freedom = Freedom.FULL, who = "Foundation-Sec 1.1 8B, on this phone") }

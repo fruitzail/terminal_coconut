@@ -152,7 +152,7 @@ private fun Trouble(b: Block, onClose: () -> Unit, onAsk: () -> Unit) = Pane(Mod
 /** The one bar: which tab this is, the AI and everything else. Swipe the name to go to the next tab. */
 @Composable
 fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver: (Over) -> Unit, onPage: (Page) -> Unit, modifier: Modifier = Modifier, onSpeak: (() -> Unit)? = null) = Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp, inner = if (MaterialTheme.colorScheme.sky) Modifier.tide(tab?.mood == Mood.WORKING) else Modifier) {
+    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp, inner = Modifier.tide(tab?.mood == Mood.WORKING)) {
         Row(Modifier.height(60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val step by rememberUpdatedState(onStep)
             var pull by remember { mutableFloatStateOf(0f) }
