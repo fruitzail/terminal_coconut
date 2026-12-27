@@ -22,7 +22,7 @@ Only test systems that are yours or that you were asked to test.
     export ANDROID_HOME=/path/to/sdk      # platform 37.0, NDK 29.0.14206865, CMake 3.31.6
     ./gradlew :app:assembleRelease
 
-Set `COCONUT_KEYSTORE` and `COCONUT_KEYSTORE_PASSWORD` to sign with the release key. Without them the build uses the debug key, and phones will refuse it as an update to a release-signed install.
+Releases are made on GitHub: [Releasing](docs/releasing.md). By hand, set `COCONUT_KEYSTORE` and `COCONUT_KEYSTORE_PASSWORD` to sign with the release key. Without them the build uses the debug key, and phones will refuse it as an update to a release-signed install.
 
 `libproot.so` is built from pinned sources with `tools/build-proot.sh`. For an emulator, build it with `ABI=x86_64`, then the app with `-Pabi=x86_64`.
 
