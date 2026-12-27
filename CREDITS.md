@@ -15,7 +15,7 @@ What is in Coconut that others made. The app shows this list in Settings, and th
 | Jetpack Compose, Material 3 | Android Open Source Project | Apache 2.0 | The interface |
 | Fonts | See `app/src/main/assets/fonts/OFL.txt` | OFL 1.1 | JetBrains Mono, Fira Code, IBM Plex Mono, Space Mono, VT323 |
 
-[Google Sans Flex](https://github.com/googlefonts/googlesans-flex) (SIL Open Font License 1.1, cut down to Latin letters) and [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), both by Google, are the font and the icons.
+[Figtree](https://github.com/erikdkennedy/figtree) by Erik Kennedy (SIL Open Font License 1.1, cut down to Latin letters) and [Material Symbols](https://fonts.google.com/icons) (Apache License 2.0) by Google are the font and the icons.
 
 Learned from, with no code taken: the Gemini app for Android by Google (a plain page with one glow at its foot; the drawing and the colors are our own), [Moshi](https://apps.apple.com/app/id6757859949) (approving an agent from a notification), [T3 Code](https://github.com/pingdotgg/t3code) (one place for agents, checkpoints), [Warp](https://www.warp.dev) (commands as blocks).
 The marks are the ones FinalTerm began and iTerm2 and VS Code extended (OSC 133 and 633).

@@ -21,7 +21,7 @@ private val CREDITS = listOf(
     Triple("XFCE, LXQt and i3", "Their own teams. Downloaded when you ask", "https://www.xfce.org"),
     Triple("Foundation-Sec", "Cisco Foundation AI. Downloaded when you ask", "https://huggingface.co/fdtn-ai"),
     Triple("Hex", "The listening strip and the rules that tidy speech. Christopher Langton. MIT", "https://github.com/anomalyco/hex"),
-    Triple("Google Sans Flex", "Google. SIL Open Font License 1.1. The font", "https://github.com/googlefonts/googlesans-flex"),
+    Triple("Figtree", "Erik Kennedy. SIL Open Font License 1.1. The font", "https://github.com/erikdkennedy/figtree"),
     Triple("Material Symbols", "Google. Apache 2.0. The icons", "https://fonts.google.com/icons"),
     Triple("Gemini", "Google. The look follows its Android app, in our own drawing", "https://gemini.google.com"),
     Triple("Moshi", "Gave the idea of approving an agent from a notification", "https://apps.apple.com/app/id6757859949"),
