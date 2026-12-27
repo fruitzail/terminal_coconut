@@ -17,7 +17,9 @@ enum class Maker(val label: String, val detail: String, val base: String, val ke
     GROK("Grok", "With an API key from xAI", "https://api.x.ai/v1", "https://console.x.ai"),
     DEEPSEEK("DeepSeek", "With an API key from DeepSeek", "https://api.deepseek.com", "https://platform.deepseek.com/api_keys"),
     MISTRAL("Mistral", "With an API key from Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys"),
-    OWN("Your own server", "Ollama, LM Studio, llama.cpp or anything that speaks like OpenAI", "http://127.0.0.1:11434/v1"),
+    OWN("Your own server", "Ollama, LM Studio, llama.cpp or anything that speaks like OpenAI", "http://127.0.0.1:11434/v1");
+    /** Its model that turns speech into text. Gemini's own model does it. */
+    val ears get() = when (this) { GROQ -> "whisper-large-v3"; OPENAI -> "gpt-4o-transcribe"; MISTRAL -> "voxtral-mini-latest"; else -> null }
 }
 
 /** Talks to a maker over the network. Blocking; [stop] may come from any thread. */
@@ -34,6 +36,36 @@ class Remote(val maker: Maker, private val base: String, val model: String, priv
             c.outputStream.use { it.write(body(messages).toString().toByteArray()) }
             check(c)
             c.inputStream.bufferedReader().useLines { read(it, onText) }
+        } finally { c.disconnect(); open = null }
+    }
+
+    /** Blocking. What was said in a WAV file. The model given to this brain must be one that hears. */
+    fun hear(wav: ByteArray, words: String = ""): String {
+        if (maker == Maker.GEMINI) return listenTo(wav)
+        val line = "coconut" + java.util.UUID.randomUUID().toString().replace("-", "")
+        fun field(name: String, value: String) = "--$line\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n"
+        val head = (field("model", model) + (if (words.isEmpty() || maker == Maker.MISTRAL) "" else field("prompt", words)) + "--$line\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n").toByteArray()
+        val tail = "\r\n--$line--\r\n".toByteArray()
+        val c = connect("$base/audio/transcriptions")
+        try {
+            c.requestMethod = "POST"; c.doOutput = true; c.readTimeout = 40_000
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$line")
+            c.setFixedLengthStreamingMode(head.size + wav.size + tail.size)
+            c.outputStream.use { it.write(head); it.write(wav); it.write(tail) }
+            check(c)
+            return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("text").trim()
+        } finally { c.disconnect(); open = null }
+    }
+
+    private fun listenTo(wav: ByteArray): String {
+        val c = connect("$base/chat/completions")
+        try {
+            c.requestMethod = "POST"; c.doOutput = true; c.readTimeout = 40_000
+            c.setRequestProperty("Content-Type", "application/json")
+            val parts = JSONArray().put(JSONObject().put("type", "text").put("text", app.coconut.core.Dictation.LISTEN)).put(JSONObject().put("type", "input_audio").put("input_audio", JSONObject().put("data", android.util.Base64.encodeToString(wav, android.util.Base64.NO_WRAP)).put("format", "wav")))
+            c.outputStream.use { it.write(JSONObject().put("model", model).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", parts))).toString().toByteArray()) }
+            check(c)
+            return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty().trim()
         } finally { c.disconnect(); open = null }
     }
 

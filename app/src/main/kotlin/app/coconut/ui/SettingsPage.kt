@@ -108,8 +108,8 @@ private fun AppLook(app: CoconutApp) = Group("App") {
     GlassLook.entries.forEach { l -> Choice(l.label, when (l) { GlassLook.MATERIAL -> "Solid and calm. The fastest"; GlassLook.CLEAR -> "Shows the most of what is behind"; GlassLook.TINTED -> "Easier to read over busy text" }, app.style == l) { app.style = l } }
     Segment {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(12.dp)) {
-            (SPACE_COLORS.indices + if (hasWallpaperColors) listOf(WALLPAPER) else emptyList()).forEach { i ->
-                val name = SPACE_COLORS.getOrElse(i) { "Wallpaper" }
+            COLOR_CHOICES.forEach { i ->
+                val name = colorName(i)
                 Column(Modifier.clip(RoundedCornerShape(16.dp)).selectable(app.hue == i, role = Role.RadioButton) { app.hue = i }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(44.dp).border(if (app.hue == i) 3.dp else 0.dp, if (app.hue == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape).padding(5.dp).background(swatch(i), CircleShape))
                     Text(name, style = MaterialTheme.typography.labelMedium)

@@ -39,8 +39,8 @@ fun Home(app: CoconutApp) {
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>(); val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val glass = rememberGlass(app.style)
     CompositionLocalProvider(LocalGlass provides glass) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
-            Box(Modifier.fillMaxSize().backdrop(glass).background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.fillMaxSize().page().imePadding()) {
+            Box(Modifier.fillMaxSize().backdrop(glass).page()) {
                 AnimatedContent(page, transitionSpec = {
                     // Pages lie to the right of the terminal, so going back is always the other way.
                     val to = if (targetState == Page.TERMINAL) -1 else 1

@@ -20,6 +20,8 @@ private val CREDITS = listOf(
     Triple("TigerVNC", "Draws the desktops. GPL 2.0. Downloaded when you ask", "https://tigervnc.org"),
     Triple("XFCE, LXQt and i3", "Their own teams. Downloaded when you ask", "https://www.xfce.org"),
     Triple("Foundation-Sec", "Cisco Foundation AI. Downloaded when you ask", "https://huggingface.co/fdtn-ai"),
+    Triple("Hex", "The listening strip and the rules that tidy speech. Christopher Langton. MIT", "https://github.com/anomalyco/hex"),
+    Triple("Antigravity and Gemini", "The sky colors follow them, in our own drawing", "https://antigravity.google"),
     Triple("Moshi", "Gave the idea of approving an agent from a notification", "https://apps.apple.com/app/id6757859949"),
     Triple("T3 Code", "Gave the idea of one place for agents, with checkpoints", "https://github.com/pingdotgg/t3code"),
 )

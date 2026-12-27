@@ -25,6 +25,10 @@ Each row was written before the code. "Edge" is what must not go wrong.
 | Desktop | XFCE, LXQt or i3, full screen inside the app | No network port and no abstract socket, so no other app can see it. One at a time. It keeps running behind the terminal and ends when it is closed, when you log out, or with the app. A program inside can open the page only if you asked to install it, and can reach the clipboard only while you look |
 | Desktop by touch | Tap, drag, hold for the right button, two fingers to scroll; or like a touchpad. Mouse, keyboard, any language | The second tap of a double tap lands on the same dot. The keyboard doesn't shrink the desktop, it moves it so the pointer stays in sight |
 | Glass | The three looks and the colors of Pineapple | Gives up detail if the graphics chip is late |
+| Speaking a command | The microphone on the bar and the "speak" key write what was said on the prompt | Enter is never pressed for the user. One line, no full stop, no capital a sentence would have. Symbols are often heard as words, so it is there to be checked |
+| Speaking to the assistant | The words wait in the field | Ends when the speaker does, against the noise around. Heard by Mango on this phone if it has a voice, else by a provider that hears and whose key is kept (Groq, OpenAI, Mistral, Gemini), else by the phone's own recognizer. Recordings are never kept |
+| Sky | The page is a sky, cards are frosted, the bar has soft colors | They pass by only on the start page and while a program works. Still if animations are off |
+| Touch leaves a light | A color spreads from the finger and fades. In the sky theme it is one of four colors in turn, elsewhere the theme's own | Still if animations are off |
 
 ## How it was checked
 

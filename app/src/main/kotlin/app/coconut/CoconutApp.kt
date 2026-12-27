@@ -77,6 +77,10 @@ class CoconutApp : Application() {
     var servers by kept("servers", emptyList<Server>(), ::readServers, ::writeServers)
 
     fun remote(): Remote? = Maker.entries.find { it.name == maker }?.takeIf { makerModel.isNotEmpty() }?.let { Remote(it, if (it == Maker.OWN) makerBase else it.base, makerModel) { safe.secret(it.name) } }
+    /** Who hears, when Mango doesn't: the service in use if it can, or another whose key is kept. */
+    private fun hearer(): Remote? = remote()?.takeIf { it.maker.ears != null || it.maker == Maker.GEMINI }
+        ?: listOf(Maker.GROQ, Maker.OPENAI, Maker.MISTRAL).firstOrNull { safe.has(it.name) }?.let { m -> Remote(m, m.base, "") { safe.secret(m.name) } }
+    val listener by lazy { app.coconut.voice.Listener(this, scope, { hearer()?.let { r -> { wav, hint -> Remote(r.maker, r.maker.base, r.maker.ears ?: r.model) { safe.secret(r.maker.name) }.hear(wav, hint) } } }) { it.message ?: "The speech service can't be reached" } }
     val canThink get() = models.selected != null || maker.isNotEmpty() && makerModel.isNotEmpty()
 
     /** A program inside Linux wrote to one of the files in its box. Comes on another thread. */

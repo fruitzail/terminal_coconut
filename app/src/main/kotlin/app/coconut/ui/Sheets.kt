@@ -73,8 +73,6 @@ fun rememberCopy(): (String) -> Unit {
     return remember { { text -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Coconut", text.takeLast(200_000))) } }
 }
 
-@Composable
-fun Mark(icon: ImageVector) = Badge { Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) }
 
 @Composable
 fun Sheets(app: CoconutApp, over: Over, go: (Over) -> Unit, onPage: (Page) -> Unit, onAsk: (String) -> Unit) {

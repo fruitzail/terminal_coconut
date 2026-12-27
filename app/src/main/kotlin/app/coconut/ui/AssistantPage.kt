@@ -1,5 +1,12 @@
 package app.coconut.ui
 
+import app.coconut.core.Dictation
+import app.coconut.voice.Hears
+import app.coconut.voice.Listener
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import ly.anoma.hex.speech.Tidy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -65,14 +72,14 @@ import app.coconut.llm.Status
 fun AssistantPage(app: CoconutApp, onBack: () -> Unit, onNeedModel: () -> Unit) {
     val a = app.assistant
     AssistantContent(a.items, a.draft, a.busy, app.canThink, app.distro.label, onNeedModel, a::send, a::approve, a::decline, a::stop, a::clear, a.page, onBack,
-        app.freedom, { app.freedom = it }, app.remote()?.let { "${it.maker.label}, ${it.model.substringAfterLast('/')}" } ?: app.models.selected?.let { f -> app.models.all().find { it.file == f }?.name + ", on this phone" }.orEmpty(), app.remote() == null, a.waiting) { a.waiting = null }
+        app.freedom, { app.freedom = it }, app.remote()?.let { "${it.maker.label}, ${it.model.substringAfterLast('/')}" } ?: app.models.selected?.let { f -> app.models.all().find { it.file == f }?.name + ", on this phone" }.orEmpty(), app.remote() == null, a.waiting, { a.waiting = null }, app.listener)
 }
 
 @Composable
 fun AssistantContent(
     items: List<Item>, draft: String?, busy: Boolean, hasModel: Boolean, linux: String, onNeedModel: () -> Unit,
     onSend: (String) -> Unit, onApprove: () -> Unit, onDecline: () -> Unit, onStop: () -> Unit, onClear: () -> Unit, page: SharedPage? = null,
-    onBack: () -> Unit = {}, freedom: Freedom = Freedom.ASK, onFreedom: (Freedom) -> Unit = {}, who: String = "", here: Boolean = true, waiting: String? = null, onWaiting: () -> Unit = {},
+    onBack: () -> Unit = {}, freedom: Freedom = Freedom.ASK, onFreedom: (Freedom) -> Unit = {}, who: String = "", here: Boolean = true, waiting: String? = null, onWaiting: () -> Unit = {}, voice: Listener? = null,
 ) = Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
     val list = rememberLazyListState()
     LaunchedEffect(items.size, draft?.length) { if (items.isNotEmpty()) list.scrollToItem(items.size + 1) }
@@ -96,7 +103,7 @@ fun AssistantContent(
         }
         item { if (draft != null) Draft(draft) }
     }
-    if (hasModel) Composer(busy, onSend, onStop, waiting, onWaiting, freedom.takeIf { page == null }, onFreedom, who, onNeedModel)
+    if (hasModel) Composer(busy, onSend, onStop, waiting, onWaiting, freedom.takeIf { page == null }, onFreedom, who, onNeedModel, voice)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -155,7 +162,7 @@ private fun Output(c: Item.Command) = Box(Modifier.fillMaxWidth().clip(RoundedCo
 }
 
 @Composable
-private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, waiting: String?, onWaiting: () -> Unit, freedom: Freedom?, onFreedom: (Freedom) -> Unit, who: String, onModel: () -> Unit) {
+private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit, waiting: String?, onWaiting: () -> Unit, freedom: Freedom?, onFreedom: (Freedom) -> Unit, who: String, onModel: () -> Unit, voice: Listener? = null) {
     var text by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(waiting) { if (waiting != null) { text = waiting; onWaiting() } }
     // Always in sight, because it decides what the next message can do.
@@ -167,12 +174,21 @@ private fun Composer(busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit
         }
         AssistChip(onModel, { Text(who, maxLines = 1) }, shape = CircleShape)
     }
-    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    val hears = voice?.hears ?: Hears.NOTHING
+    // What was heard waits in the field to be checked.
+    val listen = voice?.let { v -> rememberMicrophone(v, "Coconut") { val before = text.trim(); v.listen { heard, _ -> text = "$before ${Tidy.text(Dictation.clean(heard.first()), v.language, period = false)}".trim() } } }
+    if (voice != null) { DisposableEffect(Unit) { voice.unheard = null; onDispose { voice.stop() } }; LifecycleEventEffect(Lifecycle.Event.ON_STOP) { voice.stop() } }
+    voice?.unheard?.let { Text(it, Modifier.padding(horizontal = 28.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    if (voice != null && hears != Hears.NOTHING) Column(Modifier.fillMaxWidth().padding(12.dp, 8.dp)) {
+        Text("$text ${voice.saying}".trim().ifEmpty { "Listening" }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 6)
+        VoiceStrip({ voice.level }, { voice.beat }, hears == Hears.WRITING, voice::stop, voice::finish, Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         TextField(
-            text, { text = it }, Modifier.weight(1f), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
-            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            text, { text = it }, Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).then(if (MaterialTheme.colorScheme.sky) Modifier.tide(round = 26f) else Modifier), placeholder = { Text("Ask or describe a task") }, maxLines = 5, shape = RoundedCornerShape(26.dp),
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
         )
         if (busy) FilledIconButton(onStop) { Icon(Icons.Default.Close, "Stop") }
+        else if (text.isBlank() && listen != null) FilledIconButton(listen) { Icon(Glyphs.Mic, "Speak") }
         else FilledIconButton({ onSend(text.trim()); text = "" }, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
     }
 }

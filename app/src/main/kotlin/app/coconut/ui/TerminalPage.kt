@@ -1,5 +1,7 @@
 package app.coconut.ui
 
+import app.coconut.core.Dictation
+import app.coconut.voice.Hears
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -121,8 +123,20 @@ fun TerminalPage(app: CoconutApp, onOver: (Over) -> Unit, onPage: (Page) -> Unit
         AnimatedVisibility(trouble != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             trouble?.let { Trouble(it, { tab.trouble = null }) { tab.trouble = null; if (app.canThink) onAsk(why(it)) else onPage(Page.SETTINGS) } }
         }
-        if (look.extraKeys && typing) KeyRow(sessions, mods, hex(look.palette.foreground), hex(look.palette.cursor))
-        else Bar(tab, sessions.tabs.size, sessions.tabs.any { it != tab && it.mood == Mood.WAITING }, sessions::step, onOver, onPage)
+        val voice = app.listener
+        // Typed without Enter: nothing runs until the user says so with the key.
+        val speak = rememberMicrophone(voice, "Coconut") { voice.listen { heard, _ -> tab.session.write(Dictation.command(heard.first())) } }
+        DisposableEffect(tab) { voice.unheard = null; onDispose { voice.stop() } }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { voice.stop() }
+        voice.unheard?.let { Pane(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), 24f) { Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); IconButton({ voice.unheard = null }) { Icon(Icons.Default.Close, "Dismiss", Modifier.size(18.dp)) } } } }
+        if (voice.hears != Hears.NOTHING) Pane(Modifier.fillMaxWidth().then(if (typing) Modifier else Modifier.navigationBarsPadding()).padding(horizontal = 12.dp, vertical = 8.dp), 30f, MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
+                if (voice.saying.isNotEmpty()) Text(Dictation.command(voice.saying), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, maxLines = 4)
+                VoiceStrip({ voice.level }, { voice.beat }, voice.hears == Hears.WRITING, voice::stop, voice::finish, Modifier.fillMaxWidth())
+            }
+        }
+        else if (look.extraKeys && typing) KeyRow(sessions, mods, hex(look.palette.foreground), hex(look.palette.cursor), speak)
+        else Bar(tab, sessions.tabs.size, sessions.tabs.any { it != tab && it.mood == Mood.WAITING }, sessions::step, onOver, onPage, onSpeak = speak)
     }
 }
 
@@ -142,8 +156,8 @@ private fun Trouble(b: Block, onClose: () -> Unit, onAsk: () -> Unit) = Pane(Mod
 
 /** The one bar: which tab this is, the AI and everything else. Swipe the name to go to the next tab. */
 @Composable
-fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver: (Over) -> Unit, onPage: (Page) -> Unit, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp) {
+fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver: (Over) -> Unit, onPage: (Page) -> Unit, modifier: Modifier = Modifier, onSpeak: (() -> Unit)? = null) = Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Pane(Modifier.fillMaxWidth(), 30f, MaterialTheme.colorScheme.surface, lift = if (tab == null) 3.dp else 0.dp, inner = if (MaterialTheme.colorScheme.sky) Modifier.tide(tab == null || tab.mood == Mood.WORKING) else Modifier) {
         Row(Modifier.height(60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             val step by rememberUpdatedState(onStep)
             var pull by remember { mutableFloatStateOf(0f) }
@@ -160,6 +174,7 @@ fun Bar(tab: Tab?, count: Int, elsewhere: Boolean, onStep: (Int) -> Unit, onOver
                     if (under != null) Text(under, style = MaterialTheme.typography.bodySmall, color = if (tab?.mood == Mood.WAITING) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.StartEllipsis)
                 }
             }
+            if (onSpeak != null) IconButton(onSpeak) { Icon(Glyphs.Mic, "Speak a command") }
             IconButton({ onPage(Page.ASSISTANT) }) { Icon(Glyphs.Spark, "Assistant") }
             IconButton({ onOver(Over.MENU) }) { Icon(Icons.Default.Menu, "Menu") }
         }
@@ -263,12 +278,13 @@ private class ViewClient(private val view: TerminalView, private val look: Look,
 }
 
 @Composable
-private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Color) {
+private fun KeyRow(sessions: Sessions, mods: Modifiers, ink: Color, accent: Color, onSpeak: () -> Unit) {
     @Composable fun key(label: String, name: String = label, armed: Boolean = false, onClick: () -> Unit) = KeyCap(label, name, armed, ink, accent, onClick)
     fun code(k: Int) { sessions.view?.handleKeyCode(k, mods.mask); mods.release() }
     fun char(c: Char) { sessions.view?.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_SOFT_KEYBOARD, c.code, mods.ctrl, mods.alt); mods.release() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         key("esc", "Escape") { code(KeyEvent.KEYCODE_ESCAPE) }
+        key("speak", "Speak a command") { onSpeak() }
         key("tab", "Tab") { code(KeyEvent.KEYCODE_TAB) }
         key("ctrl", "Control", mods.ctrl) { mods.ctrl = !mods.ctrl }
         key("alt", "Alt", mods.alt) { mods.alt = !mods.alt }

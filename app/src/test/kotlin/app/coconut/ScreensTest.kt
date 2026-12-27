@@ -31,6 +31,7 @@ import app.coconut.shell.Desk
 import app.coconut.shell.DeskState
 import app.coconut.shell.Distro
 import app.coconut.shell.Tool
+import app.coconut.ui.page
 import app.coconut.ui.DeskBar
 import app.coconut.ui.DeskSize
 import app.coconut.ui.DeskStatus
@@ -69,7 +70,7 @@ class ScreensTest {
     private fun shot(name: String, dark: Boolean, page: Page?, hue: Int = 0, content: @Composable () -> Unit) {
         rule.setContent {
             CoconutTheme(hue, dark) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize().page(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
                     Column { Box(Modifier.weight(1f)) { content() }; if (page != null) Bar(null, 0, false, {}, {}, {}) }
                 }
             }
