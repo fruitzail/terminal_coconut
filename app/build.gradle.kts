@@ -17,8 +17,8 @@ android {
         // running a Linux distribution means. Termux stays on 28 for the same reason.
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 28
-        versionCode = 9
-        versionName = "0.7.0"
+        versionCode = 10
+        versionName = "0.7.1"
         ndk { abiFilters += (findProperty("abi") as String?) ?: "arm64-v8a" }
         externalNativeBuild {
             cmake {
