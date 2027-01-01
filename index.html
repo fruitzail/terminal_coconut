@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Coconut: Kali Linux on Android without root</title>
+<meta name="description" content="Open source Android terminal with Linux inside: Kali, Debian, Ubuntu, Arch or Parrot without root, with a desktop and an optional AI. Android 8+.">
+<link rel="canonical" href="https://fruitzail.github.io/terminal_coconut/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Coconut">
+<meta property="og:title" content="Coconut: Kali Linux on Android without root">
+<meta property="og:description" content="Open source Android terminal with Linux inside: Kali, Debian, Ubuntu, Arch or Parrot without root, with a desktop and an optional AI. Android 8+.">
+<meta property="og:url" content="https://fruitzail.github.io/terminal_coconut/">
+<meta property="og:image" content="https://fruitzail.github.io/terminal_coconut/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Coconut: Kali Linux on Android without root">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Coconut: Kali Linux on Android without root">
+<meta name="twitter:description" content="Open source Android terminal with Linux inside: Kali, Debian, Ubuntu, Arch or Parrot without root, with a desktop and an optional AI. Android 8+.">
+<meta name="twitter:image" content="https://fruitzail.github.io/terminal_coconut/social.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#5a3a2a">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2b1d16">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Coconut", "description": "Open source Android terminal with Linux inside: Kali, Debian, Ubuntu, Arch or Parrot without root, with a desktop and an optional AI. Android 8+.", "url": "https://fruitzail.github.io/terminal_coconut/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Android 8.0 or later", "downloadUrl": "https://github.com/fruitzail/terminal_coconut/releases/latest", "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I run Kali Linux on Android without root?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Coconut runs Kali through proot, which needs no root. Tools that need raw network access will not work that way."}}, {"@type": "Question", "name": "How do I get a Kali Linux desktop on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Install Kali in Coconut, then add XFCE, LXQt or i3. It opens inside the app, so no separate VNC viewer is needed."}}, {"@type": "Question", "name": "Does monitor mode work without root?", "acceptedAnswer": {"@type": "Answer", "text": "No. No app can give that without root."}}, {"@type": "Question", "name": "Is Coconut the same as Kali NetHunter?", "acceptedAnswer": {"@type": "Answer", "text": "No. Coconut is a separate project that installs Kali's published Linux image. It is not made or endorsed by Kali or OffSec."}}, {"@type": "Question", "name": "Why is it not on Google Play?", "acceptedAnswer": {"@type": "Answer", "text": "Newer Android targets may not run downloaded programs, so the app targets an older one, which Google Play does not accept."}}, {"@type": "Question", "name": "What may I use the security tools for?", "acceptedAnswer": {"@type": "Answer", "text": "Only test systems that are yours or that you were asked to test."}}]}</script>
+<style>@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:400 800;font-display:swap}:root{color-scheme:light dark;--bg:#fbf6ee;--fg:#2b1d16;--mute:#6a574b;--accent:#1d6a43;--on:#ffffff;--field:#5a3a2a;--onfield:#fff6e9;--tint:#f2e8da}@media(prefers-color-scheme:dark){:root{--bg:#15100d;--fg:#f6efe6;--mute:#c0ad9f;--accent:#8fd6a8;--on:#0d2819;--field:#2b1d16;--onfield:#fff6e9;--tint:#221a15}}*{box-sizing:border-box;margin:0;padding:0}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font:400 1.0625rem/1.6 Inter,system-ui,sans-serif;background:var(--bg);color:var(--fg);overflow-wrap:break-word}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:4px}.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--bg);padding:.75rem;z-index:1}.w{width:min(100% - 2.5rem,68rem);margin-inline:auto}h1,h2,h3{line-height:1.12;text-wrap:balance;letter-spacing:-.02em}h1{font-size:clamp(2.1rem,1.2rem + 4vw,4rem);font-weight:800}h2{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.4rem);font-weight:750}h3{font-size:1.15rem;font-weight:700;letter-spacing:-.01em}p{text-wrap:pretty;max-width:62ch}header.top{background:var(--field);color:var(--onfield);border-radius:0 0 3rem 3rem;padding:1rem 0 3rem}header.top a:not(.get){color:inherit}nav{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-weight:650}nav a{display:inline-block;padding:.75rem 0}.hero{display:grid;gap:2rem;margin-top:1.5rem;align-items:center}.hero>div{display:grid;gap:1.25rem;justify-items:start}.lede{font-size:1.2rem}.mark{display:grid;place-items:center;width:min(11rem,45vw);aspect-ratio:1;order:-1}.mark>*{grid-area:1/1}.mark svg.s{width:100%;height:100%;fill:var(--bg)}.mark img{width:62%;height:auto}.get{display:inline-flex;align-items:center;min-height:3.5rem;padding:.9rem 2rem;border-radius:2rem;background:var(--onfield);color:var(--field);font-weight:700;text-decoration:none;transition:border-radius .2s}.get:hover,.get:active{border-radius:1rem}.small{font-size:.95rem}@media(min-width:52rem){.hero{grid-template-columns:1fr auto}.mark{order:0;width:18rem}}section{padding:3.5rem 0 0}section>h2{margin-bottom:1.5rem}.shots{display:flex;flex-wrap:wrap;justify-content:center;gap:1.25rem}.shots img{width:min(100%,17rem);height:auto;border-radius:2rem;border:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}.shots img.wide{width:100%;border:0;border-radius:1.5rem}.does{display:grid;gap:1.75rem 3rem;list-style:none}.does li{display:grid;gap:.35rem;align-content:start}.does p,.vs p{color:var(--mute)}@media(min-width:44rem){.does{grid-template-columns:1fr 1fr}}.vs>div{display:grid;gap:.5rem;padding:1.5rem 0;border-top:1px solid color-mix(in srgb,var(--fg) 16%,transparent)}.vs b{color:var(--fg)}@media(min-width:52rem){.vs>div{grid-template-columns:14rem 1fr 1fr;gap:2rem}}.two{display:grid;gap:0 3rem}@media(min-width:52rem){.two{grid-template-columns:1fr 1fr}}ul.plain{padding-left:1.2rem;display:grid;gap:.6rem}details{background:var(--tint);border-radius:1.75rem;margin-bottom:.5rem}details[open]{border-radius:1rem}summary{cursor:pointer;font-weight:650;padding:1rem 1.4rem;min-height:3.5rem}details p{padding:0 1.4rem 1.2rem}footer{margin-top:4rem;background:var(--tint);border-radius:3rem 3rem 0 0;padding:2.5rem 0 3rem}footer .w{display:grid;gap:.75rem}footer a{display:inline-block;padding:.35rem 0}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="w">
+<nav aria-label="Site"><a href="https://fuzailmansuri.github.io/">All five apps</a><a href="https://github.com/fruitzail/terminal_coconut">Source on GitHub</a></nav>
+<div class="hero">
+<div class="mark" aria-hidden="true"><svg class="s" viewBox="0 0 200 200"><path d="M100.0 8.0L104.0 8.1L108.0 8.4L112.0 8.8L116.0 9.4L119.9 10.2L123.8 11.1L127.7 12.3L131.5 13.5L135.2 15.0L138.9 16.6L142.5 18.4L146.0 20.3L149.4 22.4L152.8 24.6L156.0 27.0L159.1 29.5L162.2 32.2L165.1 34.9L167.8 37.8L170.5 40.9L173.0 44.0L175.4 47.2L177.6 50.6L179.7 54.0L181.6 57.5L183.4 61.1L185.0 64.8L186.5 68.5L187.7 72.3L188.9 76.2L189.8 80.1L190.6 84.0L191.2 88.0L191.6 92.0L191.9 96.0L192.0 100.0L191.9 104.0L191.6 108.0L191.2 112.0L190.6 116.0L189.8 119.9L188.9 123.8L187.7 127.7L186.5 131.5L185.0 135.2L183.4 138.9L181.6 142.5L179.7 146.0L177.6 149.4L175.4 152.8L173.0 156.0L170.5 159.1L167.8 162.2L165.1 165.1L162.2 167.8L159.1 170.5L156.0 173.0L152.8 175.4L149.4 177.6L146.0 179.7L142.5 181.6L138.9 183.4L135.2 185.0L131.5 186.5L127.7 187.7L123.8 188.9L119.9 189.8L116.0 190.6L112.0 191.2L108.0 191.6L104.0 191.9L100.0 192.0L96.0 191.9L92.0 191.6L88.0 191.2L84.0 190.6L80.1 189.8L76.2 188.9L72.3 187.7L68.5 186.5L64.8 185.0L61.1 183.4L57.5 181.6L54.0 179.7L50.6 177.6L47.2 175.4L44.0 173.0L40.9 170.5L37.8 167.8L34.9 165.1L32.2 162.2L29.5 159.1L27.0 156.0L24.6 152.8L22.4 149.4L20.3 146.0L18.4 142.5L16.6 138.9L15.0 135.2L13.5 131.5L12.3 127.7L11.1 123.8L10.2 119.9L9.4 116.0L8.8 112.0L8.4 108.0L8.1 104.0L8.0 100.0L8.1 96.0L8.4 92.0L8.8 88.0L9.4 84.0L10.2 80.1L11.1 76.2L12.3 72.3L13.5 68.5L15.0 64.8L16.6 61.1L18.4 57.5L20.3 54.0L22.4 50.6L24.6 47.2L27.0 44.0L29.5 40.9L32.2 37.8L34.9 34.9L37.8 32.2L40.9 29.5L44.0 27.0L47.2 24.6L50.6 22.4L54.0 20.3L57.5 18.4L61.1 16.6L64.8 15.0L68.5 13.5L72.3 12.3L76.2 11.1L80.1 10.2L84.0 9.4L88.0 8.8L92.0 8.4L96.0 8.1Z"/></svg><img src="icon.svg" alt="" width="192" height="192"></div>
+<div>
+<h1>Coconut: Kali Linux on Android without root, in one terminal app</h1>
+<p class="lede">Coconut is an open source terminal for Android that installs Linux on your phone, with a desktop when you want one.</p>
+<a class="get" href="https://github.com/fruitzail/terminal_coconut/releases/latest">Download Coconut</a>
+<p class="small">APK from GitHub releases. Android 8.0 or later, 64-bit ARM, free storage for the Linux you pick.</p>
+</div>
+</div>
+</div></header>
+<main id="main" class="w">
+<!-- PICTURE PLACEHOLDER: add real phone screenshots of Coconut as img/screen-1.webp etc. in a
+     <section aria-label="Screens"><div class="shots"><img ...></div></section> here. None exist in the repo yet. -->
+<section><h2>What Coconut does</h2><ul class="does">
+<li><h3>Sees the network without root</h3><p>Type wifi, net or lan to list networks around you, your addresses and the devices on your own network.</p></li>
+<li><h3>Installs six kinds of Linux</h3><p>Kali, Arch, Ubuntu 26.04 and 24.04, Debian and Parrot, side by side. No root needed: it uses proot.</p></li>
+<li><h3>Uses real root if you have it</h3><p>On a rooted phone Linux can run in a chroot instead.</p></li>
+<li><h3>Shows a desktop inside the app</h3><p>XFCE, LXQt or i3, by touch, mouse or keyboard. It opens no network port.</p></li>
+<li><h3>Installs tool sets with one tap</h3><p>Kali&#x27;s tool collections, or Python, Node.js and a compiler. The size is shown first.</p></li>
+<li><h3>Treats each command as one item</h3><p>Copy its output, run it again, or ask why it failed.</p></li>
+<li><h3>Starts with zsh set up</h3><p>Suggestions, coloring and completion. Your own .zshrc still wins.</p></li>
+<li><h3>Has an AI you can leave off</h3><p>A model on the phone or your own key. You choose whether it asks every time, only runs what reads, or has full access.</p></li>
+<li><h3>Connects to servers</h3><p>SSH and mosh, with tmux on the other side. Tabs come back with their text after Android closes the app.</p></li>
+</ul></section>
+<section><h2>Coconut and the alternatives</h2><p>Coconut&#x27;s terminal view is Termux&#x27;s.</p><div class="vs">
+<div><h3>Termux</h3><p><b>For Coconut:</b> Coconut installs a full Linux and shows its desktop in the same app.</p><p><b>For them:</b> Termux runs its own packages directly on Android and has far more users and add-ons. It can run Linux too, through proot-distro.</p></div>
+<div><h3>Kali NetHunter Rootless</h3><p><b>For Coconut:</b> Coconut is a single app, and also installs Debian, Ubuntu, Arch and Parrot.</p><p><b>For them:</b> NetHunter is Kali&#x27;s own project, documented by the people who make Kali. Its rootless edition runs in Termux and shows the desktop over VNC.</p></div>
+<div><h3>UserLAnd</h3><p><b>For Coconut:</b> Coconut draws the desktop itself and adds command blocks, an optional AI and SSH.</p><p><b>For them:</b> UserLAnd is on Google Play. Coconut is not.</p></div>
+</div></section>
+<div class="two">
+<section><h2>What it can't do</h2><ul class="plain">
+<li>Give you real root without a rooted phone: no raw sockets, monitor mode, kernel modules or Docker.</li>
+<li>Turn on Wi-Fi monitor mode by itself. That needs root and a Wi-Fi chip and driver that allow it.</li>
+<li>Play sound in the desktop, or use the graphics chip to draw it.</li>
+<li>Run GNOME or snap packages.</li>
+<li>Be installed from Google Play.</li>
+<li>Keep your Linux files if you uninstall it, except what is under /sdcard.</li>
+<li>Promise much on rooted phones, or for packages in Debian and Parrot: those are not tested yet.</li>
+</ul></section>
+<div><section><h2>Requirements</h2><p>Android 8.0 or later, 64-bit ARM, free storage for the Linux you pick.</p></section>
+<section><h2>Privacy</h2><p>No account and no analytics of ours.</p><p>Linux images come from their publishers. An AI provider sees text only if you add your key and use it.</p></section></div>
+</div>
+<section><h2>Questions</h2>
+<details><summary>Can I run Kali Linux on Android without root?</summary><p>Yes. Coconut runs Kali through proot, which needs no root. Tools that need raw network access will not work that way.</p></details>
+<details><summary>How do I get a Kali Linux desktop on my phone?</summary><p>Install Kali in Coconut, then add XFCE, LXQt or i3. It opens inside the app, so no separate VNC viewer is needed.</p></details>
+<details><summary>Does monitor mode work without root?</summary><p>No. No app can give that without root.</p></details>
+<details><summary>Is Coconut the same as Kali NetHunter?</summary><p>No. Coconut is a separate project that installs Kali&#x27;s published Linux image. It is not made or endorsed by Kali or OffSec.</p></details>
+<details><summary>Why is it not on Google Play?</summary><p>Newer Android targets may not run downloaded programs, so the app targets an older one, which Google Play does not accept.</p></details>
+<details><summary>What may I use the security tools for?</summary><p>Only test systems that are yours or that you were asked to test.</p></details>
+</section>
+</main>
+<footer><div class="w">
+<h2>Licence and credits</h2>
+<p>Coconut is free software under the <a href="https://github.com/fruitzail/terminal_coconut/blob/HEAD/LICENSE">GPL 3.0</a>. Uses Termux&#x27;s terminal view (Apache 2.0), PRoot, llama.cpp and zsh plugins.</p>
+<p>Font: Inter by Rasmus Andersson, <a href="OFL.txt">SIL Open Font License</a>.</p>
+<p><a href="https://github.com/fruitzail/terminal_coconut/blob/HEAD/CREDITS.md">Full credits</a> · <a href="https://github.com/fruitzail/terminal_coconut">Source code</a> · <a href="https://github.com/fruitzail/terminal_coconut/issues">Report a problem</a></p>
+<p>Built with AI assistance. This page sets no cookies and loads nothing from other sites.</p>
+</div></footer>
+</body>
+</html>
