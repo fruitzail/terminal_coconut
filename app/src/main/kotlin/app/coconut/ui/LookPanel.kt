@@ -51,7 +51,7 @@ fun LookPanel(look: Look) = Column(verticalArrangement = Arrangement.spacedBy(24
     Fonts(look)
     Themes(look)
     Group("Text and cursor") {
-        Line("Text size", trailing = { Text("${look.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }, below = { Slider(look.size.toFloat(), { look.chooseSize(it.toInt()) }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = "Text size" }, valueRange = Look.SIZES.first.toFloat()..Look.SIZES.last.toFloat()) })
+        Line("Text size", trailing = { Text("${look.size.toInt()}", color = MaterialTheme.colorScheme.onSurfaceVariant) }, below = { Slider(look.size, { look.chooseSize(kotlin.math.round(it)) }, Modifier.padding(horizontal = 16.dp).semantics { contentDescription = "Text size" }, valueRange = Look.SIZES.first.toFloat()..Look.SIZES.last.toFloat()) })
         Segment { Box(Modifier.fillMaxWidth().padding(12.dp), Alignment.Center) { Connected(CursorShape.entries, look.cursor, { it.label }, onSelect = look::chooseCursor) } }
         Toggle("Blinking cursor", null, look.blink) { look.toggleBlink() }
         Toggle("Extra keys", "Esc, Tab, Ctrl and arrows above the keyboard", look.extraKeys) { look.toggleKeys() }

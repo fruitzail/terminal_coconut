@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.os.Build
 import android.os.SystemClock
 import app.coconut.Alerts
 import app.coconut.core.Block
@@ -61,9 +62,7 @@ class Sessions(private val context: Context, private val look: Look, private val
             put("COCONUT_TAB", "${last + 1}")
             if (old != null) { File(linux.box, "old-${last + 1}").writeText(old); put("COCONUT_OLD", "/run/coconut/old-${last + 1}") }
         }
-        // Installed before there was zsh, or without a network.
-        val start = listOfNotNull(if (linux.hasZsh || first != null || old != null) null else "echo Setting up zsh; (${Linux.ZSH}) >/tmp/zsh-setup.log 2>&1 && exec /usr/bin/zsh -l; echo 'zsh could not be installed, so this is bash. The next new tab tries again. Details: /tmp/zsh-setup.log'", first).firstOrNull()
-        val argv = c.interactive(start, folder ?: "/root", env)
+        val argv = c.interactive(first, folder ?: "/root", env)
         open(title, argv.first(), argv, c.environment + inherited().filter { it.startsWith("PATH=") }, linux.distro.id).folder = folder ?: "/root"
     }
 
@@ -80,7 +79,7 @@ class Sessions(private val context: Context, private val look: Look, private val
         save()
     }
 
-    fun step(by: Int) { val at = tabs.indexOf(current); tabs.getOrNull(at + by)?.let { current = it } }
+    fun cycle(by: Int) { if (tabs.isNotEmpty()) current = tabs[Math.floorMod(tabs.indexOf(current) + by, tabs.size)] }
 
     fun recentOutput(max: Int = 2500): String =
         current?.session?.emulator?.screen?.transcriptText?.trim()?.takeLast(max).orEmpty()
@@ -159,10 +158,12 @@ class Sessions(private val context: Context, private val look: Look, private val
         override fun onSessionFinished(s: TerminalSession) {
             val tab = tabs.find { it.session == s } ?: return
             tab.running = false; tab.now = null
+            // Signal 9 that nobody here sent is Android ending programs: say where to stop that.
+            if (s.exitStatus == -9 && Build.VERSION.SDK_INT >= 31 && tab in tabs) "\r\nAndroid stopped it. Settings, Phone, Process limit.\r\n".toByteArray().let { s.emulator?.append(it, it.size); view?.onScreenUpdated() }
             // A clean exit closes the tab; a failure stays so its message can be read.
             if (s.exitStatus == 0) close(tab)
         }
-        override fun onCopyTextToClipboard(s: TerminalSession, text: String?) { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", text)) }
+        override fun onCopyTextToClipboard(s: TerminalSession, text: String?) { text?.let { clipboard.setPrimaryClip(ClipData.newPlainText("terminal", it.takeLast(100_000))) } }
         override fun onPasteTextFromClipboard(s: TerminalSession?) {
             val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() ?: return
             (s ?: current?.session)?.emulator?.paste(text)

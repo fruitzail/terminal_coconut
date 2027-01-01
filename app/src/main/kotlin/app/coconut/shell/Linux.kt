@@ -13,6 +13,9 @@ import app.coconut.core.Pacman
 import app.coconut.core.TarExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FilterInputStream
@@ -62,11 +65,27 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
     private val tmp = File(context.cacheDir, "proot")
     private val helper = File(context.applicationInfo.nativeLibraryDir, LinuxCommand.HELPER).path
 
-    var state by mutableStateOf<InstallState>(if (marker.exists()) InstallState.Ready else InstallState.Missing)
+    private val archivesLeft get() = context.cacheDir.listFiles { f -> f.name.startsWith("${distro.id}.") }.orEmpty()
+    /** Exists while zsh is being installed, so that a half-installed one is not started. */
+    private val zshing = File(base, "${distro.id}.zshing")
+    private val settingUp = java.util.concurrent.atomic.AtomicBoolean()
+
+    var state by mutableStateOf<InstallState>(when { marker.exists() -> InstallState.Ready; rootfs.exists() || archivesLeft.isNotEmpty() -> InstallState.Failed("Stopped before it finished"); else -> InstallState.Missing })
         private set
     var realRoot by mutableStateOf(rooted.exists())
         private set
-    val hasZsh get() = File(rootfs, "usr/bin/zsh").exists()
+    val hasZsh get() = File(rootfs, "usr/bin/zsh").exists() && !zshing.exists()
+
+    /** Behind the prompt, never in front of it. Without a network it just fails, and the next new tab tries again. */
+    suspend fun setUpZsh() = withContext(Dispatchers.IO) {
+        if (hasZsh || state != InstallState.Ready || !settingUp.compareAndSet(false, true)) return@withContext
+        try {
+            // Cut off last time, apt refuses everything until this has run.
+            val mend = if (zshing.exists() && !distro.pacman) "dpkg --configure -a; " else ""
+            zshing.createNewFile()
+            if (exec("{ $mend$ZSH; } >/tmp/zsh-setup.log 2>&1", 900).exitCode == 0) zshing.delete()
+        } finally { settingUp.set(false) }
+    }
 
     /** Whether a program is there. Links inside point to places that only exist inside, so they are not followed. */
     fun has(program: String) = Files.exists(File(rootfs, "usr/bin/$program").toPath(), LinkOption.NOFOLLOW_LINKS)
@@ -126,6 +145,9 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
             val layers = if (distro == Distro.UBUNTU) listOf(ImageSource(UBUNTU_URL, UBUNTU_SHA256, size = 1)) else distro.image.split(':').let { (repo, tag) -> DockerHub.rootfs(repo, tag) }
             val archives = layers.map { File(context.cacheDir, "${distro.id}.${it.sha256.take(16)}.tar.gz") }
             val all = layers.sumOf { it.size }.toFloat(); var before = 0L
+            // The download and the unpacked files side by side take several times the download.
+            val need = layers.sumOf { it.size } * 5 - archives.sumOf { it.length() }
+            if (base.usableSpace < need) throw IOException("Not enough free space. Free at least ${need / 1_000_000 + 1} MB and try again.")
             layers.zip(archives).forEach { (l, file) ->
                 if (!file.exists()) Downloader.fetch(l.url, file, l.sha256, l.token) { state = InstallState.Working("Downloading", (before + it * l.size) / all) }
                 before += l.size
@@ -136,25 +158,29 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
                 val bytes = archives.sumOf { it.length() }.toFloat(); var read = 0L
                 archives.forEach { a ->
                     GZIPInputStream(Counted(a.inputStream()) { read += it }, 1 shl 16).use { input ->
-                        TarExtractor(rootfs.toPath()).extract(input) { n -> if (n % 50 == 0) state = InstallState.Working("Unpacking", read / bytes) }
+                        TarExtractor(rootfs.toPath()).extract(input) { n -> coroutineContext.ensureActive(); if (n % 50 == 0) state = InstallState.Working("Unpacking", read / bytes) }
                     }
                 }
                 configure()
                 // Also what is left of older downloads.
-                context.cacheDir.listFiles { f -> f.name.startsWith("${distro.id}.") }?.forEach { it.delete() }
+                archivesLeft.forEach { it.delete() }
+                zshing.delete()
                 marker.createNewFile()
-                state = InstallState.Working("Setting up zsh", null)
-                // Not worth failing over: without it there is bash, and the next tab tries again.
-                runCatching { exec(ZSH, 600) }
             }
             state = InstallState.Ready
         } catch (e: CancellationException) {
+            withContext(NonCancellable + Dispatchers.IO) { discard() }
             state = InstallState.Missing
             throw e
         } catch (e: Exception) {
-            state = InstallState.Failed(e.message ?: "Installation failed")
+            // Half a system is no use and takes space. What was downloaded stays, and Retry goes on from there.
+            withContext(Dispatchers.IO) { runCatching { remove(rootfs) } }
+            val full = e.message?.contains("ENOSPC") == true || e.message?.contains("No space left") == true
+            state = InstallState.Failed(if (full) "The phone ran out of space. Free some and try again." else e.message ?: "Installation failed")
         }
     }
+
+    private fun discard() { runCatching { remove(rootfs) }; archivesLeft.forEach { it.delete() }; zshing.delete() }
 
     /** Before every use: the network may have changed. */
     private fun refresh() {
@@ -176,6 +202,8 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
         state = InstallState.Working("Removing", null)
         try {
             if (rooted.exists()) { asRoot("remove", rootfs.path); rooted.delete(); realRoot = false } else remove(rootfs)
+            archivesLeft.forEach { it.delete() }
+            zshing.delete()
             state = InstallState.Missing
         } catch (e: Exception) {
             state = InstallState.Failed(e.message ?: "Could not remove it")
@@ -205,8 +233,8 @@ class Linux(private val context: Context, val distro: Distro, private val su: ()
         /** Installs packages by whichever way this Linux has. */
         const val ADD = "${LinuxCommand.SHARE}/bin/add"
         const val ZSH = "$ADD zsh"
-        /** `open`: a link. `ask`: words for the AI. `events`: what an agent is doing. `answers`: what the user decided. `desktop`: one has been installed. */
-        private val BOX = listOf("open", "ask", "events", "answers", "desktop")
+        /** `open`: a link. `ask`: words for the AI. `events`: what an agent is doing. `answers`: what the user decided. `desktop`: one has been installed. `net`: a network command wants an answer. */
+        private val BOX = listOf("open", "ask", "events", "answers", "desktop", "net")
         private const val UBUNTU_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
         private const val UBUNTU_SHA256 = "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
     }

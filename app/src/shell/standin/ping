@@ -1,0 +1,3 @@
+#!/bin/sh
+# Only reached while the real ping is not installed: this folder is last in PATH.
+exec /usr/local/share/coconut/bin/coconut-net ping "$@"

@@ -1,5 +1,9 @@
 package app.coconut.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -149,14 +153,19 @@ fun DeskBar(held: List<Int>, size: DeskSize, pad: Boolean, wide: Boolean, onKey:
 
 /** One key of a keys bar. */
 @Composable
-fun KeyCap(label: String, name: String, armed: Boolean, ink: Color, accent: Color, onClick: () -> Unit) {
+fun KeyCap(label: String, name: String, armed: Boolean, ink: Color, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier, /** Held down, it goes on, as a real key does. */ repeats: Boolean = false) {
     val host = LocalView.current; val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState(); val does by rememberUpdatedState(onClick)
+    var repeated by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) { if (pressed && repeats) { repeated = false; delay(400); while (true) { repeated = true; does(); delay(60) } } }
+    // Large text must not break the letters of a key apart.
+    val scale = LocalDensity.current.fontScale
     Box(
-        Modifier.clip(morph(source, 12.dp, 22.dp, armed)).background(if (armed) accent else ink.copy(alpha = 0.09f))
-            .clickable(source, LocalIndication.current, onClickLabel = name) { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() }
-            .widthIn(min = 44.dp).height(44.dp).padding(horizontal = 10.dp),
+        modifier.clip(morph(source, 12.dp, 22.dp, armed)).background(if (armed) accent else ink.copy(alpha = 0.09f))
+            .clickable(source, LocalIndication.current, onClickLabel = name) { if (repeated) repeated = false else { host.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); onClick() } }
+            .widthIn(min = 44.dp).height(48.dp).padding(horizontal = 2.dp),
         Alignment.Center,
-    ) { Text(label, color = if (armed) (if (accent.luminance() > 0.4f) Color.Black else Color.White) else ink, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(label, color = if (armed) (if (accent.luminance() > 0.4f) Color.Black else Color.White) else ink, fontSize = ((if (label.length > 3) 13f else 15f) * minOf(scale, 1.1f) / scale).sp, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

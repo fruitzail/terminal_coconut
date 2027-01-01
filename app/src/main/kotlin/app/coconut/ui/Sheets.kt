@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +79,7 @@ fun Sheets(app: CoconutApp, over: Over, go: (Over) -> Unit, onPage: (Page) -> Un
         Drawer(close, most = if (over == Over.LOOK) 0.62f else 0.86f) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp), Arrangement.spacedBy(20.dp)) {
                 when (over) {
-                    Over.TABS -> Tabs(app, close) { go(Over.LINUX) }
+                    Over.TABS -> Tabs(app, close) { close(); onPage(Page.SYSTEMS) }
                     Over.MENU -> Menu(app, go, onPage)
                     Over.BLOCKS -> BlockList(app.sessions.current?.blocks.orEmpty(), app.canThink, { app.sessions.type(it); close() }) { onAsk(if (it.failed) why(it) else "Explain what this printed.\n\n${it.command}\n\n${Agent.clip(it.output)}") }
                     Over.CODERS -> { Title("Coding agents"); if (app.ready(app.distro)) CodersGroup { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command, folder = app.sessions.current?.takeIf { t -> t.kind == app.distro.id }?.folder); close() } else NoLinux() }
@@ -86,7 +87,6 @@ fun Sheets(app: CoconutApp, over: Over, go: (Over) -> Unit, onPage: (Page) -> Un
                     Over.KEPT -> Kept(app)
                     Over.LINKS -> Links(app, close)
                     Over.LOOK -> LookPanel(app.look)
-                    Over.LINUX -> { Title("Linux"); LinuxGroup(app.linuxes.mapValues { it.value.state }, { app.sessions.openLinux(app.linuxes.getValue(it)); close() }, app::install) }
                     Over.DESKTOPS -> { Title("Desktop"); if (app.installed.isEmpty()) NoLinux() else { Inside(app.installed, app.distro) { app.distro = it }; Desktops(app, close) } }
                     Over.TOOLS -> { Title("Ready-made sets"); if (app.installed.isEmpty()) NoLinux() else { Inside(app.installed, app.distro) { app.distro = it }; ToolsGroup(app.distro) { app.sessions.openLinux(app.linuxes.getValue(app.distro), it.command); close() } } }
                     Over.NONE -> Unit
@@ -100,17 +100,17 @@ fun Sheets(app: CoconutApp, over: Over, go: (Over) -> Unit, onPage: (Page) -> Un
 private fun Title(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 4.dp), style = MaterialTheme.typography.headlineSmall)
 
 @Composable
-private fun NoLinux() = Text("Install a Linux first: under Linux in the menu.", Modifier.padding(4.dp))
+private fun NoLinux() = Text("Install a Linux first: Systems, in the menu.", Modifier.padding(4.dp))
 
 @Composable
 private fun Tabs(app: CoconutApp, close: () -> Unit, onLinux: () -> Unit) {
     val s = app.sessions
     if (s.tabs.isNotEmpty()) TabList(s.tabs, s.current, { s.current = it; close() }, s::close)
     Group("New") {
-        app.installed.forEach { d -> Line(d.label, if (app.linuxes.getValue(d).realRoot) "With the phone's real root" else null, { s.openLinux(app.linuxes.getValue(d)); close() }) }
+        app.installed.forEach { d -> Line(d.label, if (app.linuxes.getValue(d).realRoot) "With the phone's real root" else null, { app.openShell(d); close() }) }
         Line("Android shell", null, { s.openAndroid(); close() })
         app.shell.su?.let { su -> Line("Root shell", "Full control of the phone, no safety net", { s.openRoot(su); close() }) }
-        Line("Install another Linux", "Kali, Arch, Ubuntu, Debian, Parrot", onLinux)
+        Line("Systems", "Install or remove a Linux", onLinux)
     }
 }
 
@@ -133,7 +133,8 @@ private fun Menu(app: CoconutApp, go: (Over) -> Unit, onPage: (Page) -> Unit) {
         Line("Coding agents", "Claude Code, Codex, OpenCode, Antigravity", { go(Over.CODERS) }, leading = { Mark(Glyphs.Spark) })
         Line("Desktop", app.desktop?.takeIf { it.state == DeskState.Running }?.let { "${it.kind.label} is running" } ?: "XFCE, LXQt or i3, inside this app", { go(Over.DESKTOPS) }, leading = { Mark(Glyphs.Screen) })
         Line("Ready-made sets", "Security tools, Python, Node.js and more", { go(Over.TOOLS) }, leading = { Mark(Glyphs.Box) })
-        Line("Linux", app.installed.joinToString { it.label }.ifEmpty { "None installed yet" }, { go(Over.LINUX) }, leading = { Mark(Glyphs.Prompt) })
+        Line("Systems", app.installed.joinToString { it.label }.ifEmpty { "None installed yet" }, { go(Over.NONE); onPage(Page.SYSTEMS) }, leading = { Mark(Glyphs.Prompt) })
+        Line("Tabs", "Open, close, or start another kind", { go(Over.TABS) }, leading = { Mark(Glyphs.Plus) })
         Line("Servers", "SSH and mosh", { go(Over.SERVERS) }, leading = { Mark(Glyphs.Server) })
         if (tab != null) Line("Checkpoints", "Go back to how a project was", { go(Over.KEPT) }, leading = { Mark(Glyphs.Clock) })
     }
@@ -148,6 +149,7 @@ private fun Menu(app: CoconutApp, go: (Over) -> Unit, onPage: (Page) -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BlockList(blocks: List<Block>, canAsk: Boolean, onUse: (String) -> Unit, onAsk: (Block) -> Unit) {
     val copy = rememberCopy()
@@ -163,7 +165,7 @@ fun BlockList(blocks: List<Block>, canAsk: Boolean, onUse: (String) -> Unit, onA
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).heightIn(max = 260.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(12.dp)) {
                         SelectionContainer { Text(shown, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 17.sp) }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    FlowRow(Modifier.fillMaxWidth()) {
                         if (canAsk && text.isNotEmpty()) TextButton({ onAsk(b) }) { Text(if (b.failed) "Ask why" else "Explain") }
                         if (text.isNotEmpty()) TextButton({ copy(text) }) { Text("Copy output") }
                         TextButton({ onUse(b.command) }) { Text("Use again") }

@@ -28,9 +28,20 @@ cd "$W/p"; echo four > a; echo '{"prompt":"fix the bug, please"}' | "$B/coconut-
 is 'kept before a message' "$("$B/checkpoint" list | head -1 | cut -f3)" 'fix the bug, please'
 is 'odd address refused' "$("$B/connect" '-oProxyCommand=id' 22 || true)" 'That is not an address.'
 
+export COCONUT_LOCK="$W/lock"
 mkdir "$W/apt" "$W/pac" "$W/keys"; ln -s /usr/bin/true "$W/pac/pacman-key"
-printf '#!/bin/sh\n[ "$1" = update ] || echo "$@"\n' > "$W/apt/apt-get"; printf '#!/bin/sh\n[ "$2" = there ] && echo "  Candidate: 1" || echo "  Candidate: (none)"\n' > "$W/apt/apt-cache"; printf '#!/bin/sh\necho "$@"\n' > "$W/pac/pacman"; chmod +x "$W"/apt/* "$W/pac/pacman"
+printf '#!/bin/sh\n[ "$1" = update ] && exit; [ "$1" = -o ] && shift 2; echo "$@"\n' > "$W/apt/apt-get"; printf '#!/bin/sh\n[ "$2" = there ] && echo "  Candidate: 1" || echo "  Candidate: (none)"\n' > "$W/apt/apt-cache"; printf '#!/bin/sh\necho "$@"\n' > "$W/pac/pacman"; chmod +x "$W"/apt/* "$W/pac/pacman"
 is 'add with apt' "$(PATH="$W/apt:$PATH" "$B/add" build ssh '?there' '?missing' vim)" 'install -y --no-install-recommends git build-essential openssh-client there vim'
+is 'network tools' "$(PATH="$W/apt:$PATH" "$B/add" nettools)" 'install -y --no-install-recommends iproute2 iputils-ping net-tools bind9-dnsutils netcat-openbsd traceroute whois nmap curl ca-certificates'
 (PATH="$W/pac:$PATH"; export COCONUT_KEYS="$W/keys/k"; mkdir "$W/keys/k"; touch "$W/keys/k/coconut"
 is 'add with pacman' "$("$B/add" node python build)" '-Syu --needed --noconfirm nodejs npm python python-pip git base-devel')
 is 'odd desktop size refused' "$("$B/desktop" xfce '1x1;id' 96; echo $?)" 2
+
+# The network commands, with this script standing in for the app.
+N="$W/box"; mkdir -p "$N"; : > "$N/net"
+(while ! [ -s "$N/net" ]; do sleep 0.05; done; read -r id cols verb rest < "$N/net"; echo "$verb $cols $rest" > "$N/net-$id"; echo second >> "$N/net-$id"; echo 3 > "$N/net-$id.end") &
+code=0; out=$(COCONUT_BOX="$N" COLUMNS=45 "$B/coconut-net" lan -q) || code=$?; wait
+is 'network command answers' "$(echo "$out" | tr '\n' '|' | tr -s ' ')" 'lan 45 -q|second|'
+is 'and passes on the code' "$code" 3
+is 'nothing left behind' "$(ls "$N")" net
+is 'no app, no hang' "$(COCONUT_BOX="$W/nowhere" "$B/coconut-net" wifi >/dev/null 2>&1; echo $?)" 1

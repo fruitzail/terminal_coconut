@@ -1,0 +1,19 @@
+#!/bin/bash
+# wifi, net, lan, and the stand-ins for ip, ifconfig and ping: asks the app, which can see the network.
+# coconut-net VERB ARGS...
+box=${COCONUT_BOX:-/run/coconut}
+[ -w "$box/net" ] || { echo 'Coconut is not answering. Network commands are off in Settings, or this shell was not started by the app.' >&2; exit 1; }
+verb=$1; shift
+cols=${COLUMNS:-}; [ -n "$cols" ] || cols=$(stty size 2>/dev/null </dev/tty | cut -d' ' -f2)
+id=$$-$RANDOM$RANDOM; out=$box/net-$id
+rm -f "$out" "$out.end"
+printf '%s %s %s %s\n' "$id" "${cols:-80}" "$verb" "$(printf '%s ' "$@" | tr '\n\r' '  ')" >> "$box/net"
+trap 'printf "%s 0 cancel\n" "$id" >> "$box/net"; rm -f "$out" "$out.end"; exit 130' INT TERM HUP
+for ((i = 0; i < 50; i++)); do [ -e "$out" ] && break; sleep 0.1; done
+[ -e "$out" ] || { echo 'Coconut did not answer. Open the app and try again.' >&2; exit 1; }
+exec 3<"$out"
+drain() { while IFS= read -r line <&3; do printf '%s\n' "$line"; done; }
+while [ ! -e "$out.end" ]; do drain; sleep 0.2; done
+drain
+code=$(cat "$out.end"); rm -f "$out" "$out.end"
+exit "${code:-1}"

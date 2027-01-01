@@ -1,6 +1,8 @@
 #!/bin/bash
 # add NAME... - installs packages, or one of the sets below, with whatever this Linux uses.
 set -o pipefail
+# One at a time: zsh may still be installing in the background when something else is asked for.
+if command -v flock >/dev/null && exec 9>"${COCONUT_LOCK:-/tmp/coconut-add.lock}"; then flock -n 9 || { echo 'Waiting for another install to finish.'; flock -w 900 9; }; fi
 if command -v pacman >/dev/null; then
   arch=1 keys=${COCONUT_KEYS:-/etc/pacman.d/gnupg}
   get() {
@@ -9,15 +11,15 @@ if command -v pacman >/dev/null; then
       echo 'Making this phone'"'"'s own package key. This takes a minute.'
       rm -rf "$keys" && pacman-key --init && pacman-key --populate && touch $keys/coconut || return 1
     fi
-    pacman -Syu --needed --noconfirm "$@"
+    pacman -Syu --needed --noconfirm "$@" 9>&-
   }
 else
   arch=; export DEBIAN_FRONTEND=noninteractive
   get() {
-    apt-get update || return 1
+    apt-get update 9>&- || return 1
     # With ? in front: only if this version of the distribution has it.
     local n l=(); for n in "$@"; do case $n in \?*) n=${n#?}; [ -n "$(apt-cache policy "$n" 2>/dev/null | grep 'Candidate: [^(]')" ] || continue ;; esac; l+=("$n"); done
-    apt-get install -y --no-install-recommends "${l[@]}"
+    apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends "${l[@]}" 9>&-
   }
 fi
 . /etc/os-release
@@ -30,6 +32,7 @@ for n in "$@"; do case $n in
   python) want+=($(pick 'python3 python3-pip python3-venv' 'python python-pip')) ;;
   build) want+=(git $(pick build-essential base-devel)) ;;
   ssh) want+=($(pick openssh-client openssh)) ;;
+  nettools) want+=($(pick 'iproute2 iputils-ping net-tools bind9-dnsutils netcat-openbsd traceroute whois nmap curl ca-certificates' 'iproute2 iputils net-tools bind openbsd-netcat traceroute whois nmap curl ca-certificates')) ;;
   screen) want+=($(pick 'tigervnc-standalone-server dbus-x11 dbus-daemon x11-xserver-utils shared-mime-info xdg-utils fonts-dejavu-core fonts-noto-color-emoji' 'tigervnc dbus shared-mime-info xdg-utils xorg-xrdb xorg-xsetroot ttf-dejavu noto-fonts-emoji')) ;;
   xfce)
     want+=($(pick 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd thunar mousepad ristretto' 'xfce4 xfce4-terminal xfce4-whiskermenu-plugin xfce4-notifyd mousepad ristretto'))

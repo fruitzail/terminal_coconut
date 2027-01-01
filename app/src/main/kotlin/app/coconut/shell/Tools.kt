@@ -2,6 +2,7 @@ package app.coconut.shell
 
 /** One-tap setups. Each installs from the distribution itself and runs in a visible terminal. Sizes are what gets downloaded, measured in Kali. */
 enum class Tool(val label: String, val detail: String, private val packages: String, private val then: String = "true", private val on: (Distro) -> Boolean = { true }) {
+    NETWORK("Network tools", "ip, ping, dig, netcat, curl, traceroute and nmap", "nettools", "net"),
     TOP10("Kali's top 10", "nmap, Metasploit, Burp, sqlmap, Wireshark and more. About 1.1 GB", "kali-tools-top10", on = { it == Distro.KALI }),
     INFORMATION("Finding out", "Scanners and lookups. About 1.2 GB", "kali-tools-information-gathering", on = { it == Distro.KALI }),
     WEB("Websites", "Testing web apps. About 2.2 GB", "kali-tools-web", on = { it == Distro.KALI }),

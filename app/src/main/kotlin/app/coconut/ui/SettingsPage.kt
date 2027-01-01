@@ -93,7 +93,6 @@ fun SettingsPage(app: CoconutApp, onTerminal: () -> Unit) {
         AccessSection(app)
         RootSection(app)
         PhoneSection(app)
-        LinuxSection(app)
         Credits(app::openLink)
     }
 }
@@ -294,6 +293,9 @@ private fun PhoneSection(app: CoconutApp) {
         Line("File access", if (storage) "Your files appear in /sdcard" else "Let terminals read and write your files") {
             if (!storage) TextButton({ ask.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)) }) { Text("Allow") }
         }
+        Toggle("Open a shell at start", "In the Linux used last", app.autoShell) { app.autoShell = !app.autoShell }
+        Toggle("Install zsh in the background", "Until it is there, the shell is bash", app.autoZsh) { app.autoZsh = !app.autoZsh }
+        Toggle("Network commands", "wifi, net and lan inside Linux", app.netCommands) { app.netCommands = !app.netCommands }
         Toggle("Keep working with screen off", "For long builds and agents. Uses more battery", app.stayAwake) { app.stayAwake = !app.stayAwake }
         if (Build.VERSION.SDK_INT >= 31) { ProcessLimit(app) }
         Line("Background use", if (unrestricted) "Terminals keep running in the background" else "Android may close terminals to save battery") {
@@ -324,23 +326,3 @@ private fun ProcessLimit(app: CoconutApp) {
 }
 
 private const val KEY = "settings_enable_monitor_phantom_procs"
-
-@Composable
-private fun LinuxSection(app: CoconutApp) {
-    var removing by remember { mutableStateOf<Distro?>(null) }
-    val installed = Distro.entries.filter { app.linuxes.getValue(it).state == InstallState.Ready }
-    if (installed.isNotEmpty()) Group("Linux storage") {
-        installed.forEachIndexed { i, d ->
-            Line(d.label, "Deletes its files and installed packages") { TextButton({ removing = d }) { Text("Remove", color = MaterialTheme.colorScheme.error) } }
-        }
-    }
-    removing?.let { d ->
-        AlertDialog(
-            { removing = null },
-            { TextButton({ removing = null; app.background { app.leave(d); app.linuxes.getValue(d).reset() } }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
-            title = { Text("Remove ${d.label}?") },
-            text = { Text("Everything inside it is deleted, including your files in /root. Files in /sdcard are not touched.") },
-        )
-    }
-}

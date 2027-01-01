@@ -16,6 +16,8 @@ class MainActivity : ComponentActivity() {
         val app = application as CoconutApp
         if (savedInstanceState == null) receive(intent)
         app.sessions.restore(app.linuxes.values)
+        // A terminal opens into a shell.
+        if (savedInstanceState == null && app.autoShell && app.sessions.tabs.isEmpty() && intent.action != Intent.ACTION_SEND) app.openShell(app.distro.takeIf(app::ready) ?: app.installed.firstOrNull() ?: app.distro)
         setContent { CoconutTheme(app.hue) { Home(app) } }
     }
 

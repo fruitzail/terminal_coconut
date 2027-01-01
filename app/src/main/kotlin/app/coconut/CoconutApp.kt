@@ -25,6 +25,8 @@ import app.coconut.shell.Desktop
 import app.coconut.shell.Distro
 import app.coconut.shell.InstallState
 import app.coconut.shell.Linux
+import app.coconut.shell.NetBridge
+import kotlinx.coroutines.Job
 import app.coconut.term.Look
 import app.coconut.term.Sessions
 import app.coconut.ui.DeskSize
@@ -83,12 +85,31 @@ class CoconutApp : Application() {
     val listener by lazy { app.coconut.voice.Listener(this, scope, { hearer()?.let { r -> { wav, hint -> Remote(r.maker, r.maker.base, r.maker.ears ?: r.model) { safe.secret(r.maker.name) }.hear(wav, hint) } } }) { it.message ?: "The speech service can't be reached" } }
     val canThink get() = models.selected != null || maker.isNotEmpty() && makerModel.isNotEmpty()
 
+    var autoShell by kept("autoShell", true, String::toBooleanStrictOrNull)
+    var autoZsh by kept("autoZsh", true, String::toBooleanStrictOrNull)
+    var netCommands by kept("netCommands", true, String::toBooleanStrictOrNull)
+    /** Goes up when a network command needs the location permission. */
+    var locationAsked by mutableStateOf(0)
+    val net by lazy { NetBridge(this, scope, { netCommands }) { locationAsked++ } }
+
+    /** A shell in [d], or in the Linux used last. zsh is fetched behind it if it is not there yet. */
+    fun openShell(d: Distro = distro) {
+        if (!ready(d)) return
+        distro = d
+        val linux = linuxes.getValue(d)
+        sessions.openLinux(linux)
+        if (autoZsh && !linux.hasZsh) background { runCatching { linux.setUpZsh() } }
+    }
+
+    private val installing = mutableMapOf<Distro, Job>()
+
     /** A program inside Linux wrote to one of the files in its box. Comes on another thread. */
     private fun heard(d: Distro, name: String, file: File) {
         val text = if (name == "open" || name == "ask" || name == "desktop") file.readText().trim() else ""
         scope.launch {
             when (name) {
                 "open" -> openLink(text)
+                "net" -> net.heard(linuxes.getValue(d).box, file)
                 // Only put in the box: whatever runs inside Linux must not be able to give the AI orders.
                 "ask" -> if (text.isNotEmpty()) assistant.waiting = text.take(4000)
                 "events" -> alerts.events(linuxes.getValue(d), file)
@@ -128,6 +149,7 @@ class CoconutApp : Application() {
     /** Before its files are removed or change hands, nothing may run in a Linux. */
     suspend fun leave(d: Distro) {
         sessions.tabs.filter { it.kind == d.id }.forEach(sessions::close)
+        net.forget(linuxes.getValue(d).box)
         desktop?.takeIf { it.linux.distro == d }?.let { closeDesktop(); it.ended() }
     }
 
@@ -136,7 +158,12 @@ class CoconutApp : Application() {
     /** In a terminal, where it can be watched. It opens by itself afterwards. */
     fun installDesktop(kind: Desk) { awaited = distro to kind.id; sessions.openLinux(linuxes.getValue(distro), kind.command, "Setup") }
 
-    fun install(d: Distro) = background { linuxes.getValue(d).install(); if (ready(d)) distro = d }
+    fun install(d: Distro) {
+        if (installing[d]?.isActive == true) return
+        installing[d] = background { linuxes.getValue(d).install(); if (ready(d)) { distro = d; if (autoShell && sessions.tabs.isEmpty()) openShell(d) } }
+    }
+
+    fun cancelInstall(d: Distro) { installing[d]?.cancel() }
 
     val installed get() = Distro.entries.filter(::ready)
 
@@ -187,8 +214,8 @@ class CoconutApp : Application() {
     }
 
     /** Long work that must outlive the screen: installs and model downloads. */
-    fun background(block: suspend () -> Unit) {
-        scope.launch {
+    fun background(block: suspend () -> Unit): Job {
+        return scope.launch {
             KeepAliveService.update(this@CoconutApp, jobs = +1)
             try { block() } finally { KeepAliveService.update(this@CoconutApp, jobs = -1) }
         }

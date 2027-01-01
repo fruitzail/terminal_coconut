@@ -1,5 +1,6 @@
 # Read by every login shell inside Linux. Replaced when Coconut is updated.
-export PATH="$HOME/.local/bin:$PATH:/usr/local/share/coconut/bin"
+# Last, so that whatever is installed wins over the stand-ins.
+export PATH="$HOME/.local/bin:$PATH:/usr/local/share/coconut/bin:/usr/local/share/coconut/standin"
 export BROWSER=xdg-open
 # Without real root, nmap must use ordinary connections.
 [ -n "$COCONUT_ROOT" ] || export NMAP_UNPRIVILEGED=1

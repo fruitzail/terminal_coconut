@@ -38,7 +38,8 @@ class Look(private val context: Context) {
         private set
     var palette by mutableStateOf(PALETTES.find { it.name == prefs.getString("palette", null) } ?: PALETTES.first())
         private set
-    var size by mutableIntStateOf(prefs.getInt("size", 13))
+    /** In sp, and not a whole number: pinching is smooth. Older versions kept a whole one. */
+    var size by mutableStateOf((prefs.all["size"] as? Number)?.toFloat() ?: 13f)
         private set
     var cursor by mutableStateOf(CursorShape.entries[prefs.getInt("cursor", 0)])
         private set
@@ -67,7 +68,7 @@ class Look(private val context: Context) {
 
     fun chooseFont(f: TermFont) { font = f; prefs.edit().putString("font", f.name).apply() }
     fun choosePalette(p: Palette) { palette = p; publishColors(); prefs.edit().putString("palette", p.name).apply() }
-    fun chooseSize(sp: Int) { size = sp.coerceIn(SIZES); prefs.edit().putInt("size", size).apply() }
+    fun chooseSize(sp: Float) { size = sp.coerceIn(SIZES.first.toFloat(), SIZES.last.toFloat()); prefs.edit().putFloat("size", size).apply() }
     fun chooseCursor(c: CursorShape) { cursor = c; prefs.edit().putInt("cursor", c.ordinal).apply() }
     fun toggleBlink() { blink = !blink; prefs.edit().putBoolean("blink", blink).apply() }
     fun toggleKeys() { extraKeys = !extraKeys; prefs.edit().putBoolean("keys", extraKeys).apply() }

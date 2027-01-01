@@ -20,7 +20,7 @@ object Share {
                 if (e.isDirectory) { f.mkdirs(); continue }
                 f.parentFile!!.mkdirs()
                 f.outputStream().use { zip.copyTo(it) }
-                if (f.parentFile!!.name == "bin") f.setExecutable(true, false)
+                if (f.parentFile!!.name == "bin" || f.parentFile!!.name == "standin") f.setExecutable(true, false)
             }
         }
         File(dir, ".done").createNewFile()
