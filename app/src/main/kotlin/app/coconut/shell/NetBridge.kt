@@ -130,7 +130,7 @@ class NetBridge(private val context: Context, private val scope: CoroutineScope,
             p.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway?.takeUnless { g -> g.isAnyLocalAddress }?.hostAddress }.forEach { out.say("  gateway  $it") }
             p.dnsServers.forEach { out.say("  dns      ${it.hostAddress}") }
         }
-        out.say("Hardware addresses are hidden by Android. More: ip addr, ip route, lan")
+        out.say("Android hides hardware addresses.", "More: ip addr, ip route, lan")
     }
 
     private fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -177,7 +177,7 @@ class NetBridge(private val context: Context, private val scope: CoroutineScope,
 
     private suspend fun lan(columns: Int, out: Reply): Int = coroutineScope {
         val (network, subnet) = home() ?: run { out.say("Not on a local network. Connect to Wi-Fi first. Mobile data is not searched."); return@coroutineScope 1 }
-        out.say("Searching ${subnet.from}/${subnet.prefix}, ${subnet.hosts.size} addresses. Only search networks that are yours.")
+        out.say("Searching ${subnet.from}/${subnet.prefix}, ${subnet.hosts.size} addresses.", "Only search networks that are yours.")
         if (subnet.cut) out.say("This network is larger. Only the /22 around this phone is searched.")
         val names = ConcurrentHashMap<String, String>()
         val mdns = launch { mdns(names) }
@@ -196,7 +196,7 @@ class NetBridge(private val context: Context, private val scope: CoroutineScope,
         up.toList().map { h -> async { gate.withPermit { if (!names.containsKey(h)) kotlinx.coroutines.withTimeoutOrNull(1500) { runInterruptible { runCatching { InetAddress.getByName(h).canonicalHostName }.getOrNull() } }?.takeIf { it != h }?.let { names.putIfAbsent(h, it) } } } }.awaitAll()
         mdns.cancel()
         out.say(Net.hosts(up.map { Net.Host(it, names[it], ports[it].orEmpty().toList(), if (it == gateway) "(gateway)" else "") }, columns))
-        out.say("${up.size} devices answered. Quiet ones, such as sleeping phones, may be missing.")
+        out.say("${up.size} ${if (up.size == 1) "device" else "devices"} answered.", "Sleeping phones may be missing.")
         0
     }
 

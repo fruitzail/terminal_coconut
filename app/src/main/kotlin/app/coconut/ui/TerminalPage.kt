@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -127,7 +128,9 @@ fun TerminalPage(app: CoconutApp, onOver: (Over) -> Unit, onPage: (Page) -> Unit
 
     StatusBarFor(background)
     // Where the keyboard will end up, not where it is now: the programs inside are told their new size once, not on every frame.
-    Column(Modifier.fillMaxSize().background(background).statusBarsPadding().windowInsetsPadding(WindowInsets.imeAnimationTarget.union(WindowInsets.navigationBars))) {
+    // A key pressed while a tab or button has the focus is still meant for the shell.
+    fun toShell(e: KeyEvent) = app.sessions.view?.let { !it.isFocused && it.requestFocus() && it.dispatchKeyEvent(e) } == true
+    Column(Modifier.fillMaxSize().onPreviewKeyEvent { toShell(it.nativeKeyEvent) }.background(background).statusBarsPadding().windowInsetsPadding(WindowInsets.imeAnimationTarget.union(WindowInsets.navigationBars))) {
         TabStrip(app, ink, onOver, onPage)
         TerminalSurface(app, mods, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp))
         // Everything below the text is its own row, so that nothing ever hides a line.
@@ -147,7 +150,7 @@ fun TerminalPage(app: CoconutApp, onOver: (Over) -> Unit, onPage: (Page) -> Unit
                 VoiceStrip({ voice.level }, { voice.beat }, voice.hears == Hears.WRITING, voice::stop, voice::finish, Modifier.fillMaxWidth())
             }
         }
-        else if (look.extraKeys && !hardware) Keys(sessions, mods, ink, hex(look.palette.cursor), config.orientation == Configuration.ORIENTATION_LANDSCAPE, typing, speak)
+        else if (look.extraKeys && (typing || !hardware)) Keys(sessions, mods, ink, hex(look.palette.cursor), config.orientation == Configuration.ORIENTATION_LANDSCAPE, typing, speak)
     }
 }
 
@@ -237,12 +240,13 @@ private fun TerminalSurface(app: CoconutApp, mods: Modifiers, modifier: Modifier
                 told[0] = size
                 setTerminalViewClient(ViewClient(this, app, mods, density))
                 sessions.view = this
-                requestFocus()
             }
         },
         onRelease = { if (sessions.view === it) sessions.view = null; it.setTerminalCursorBlinkerState(false, true) },
         update = { view ->
             val other = view.attachSession(session)
+            // Posted: a view that is not on the screen yet can't take the focus, and keys would go to the tabs.
+            if (other) view.post(view::requestFocus)
             view.setBackgroundColor(background)
             if (told[0] != size) { view.setTextSize(size); told[0] = size }
             if (told[1] != typeface) { view.setTypeface(typeface); told[1] = typeface }

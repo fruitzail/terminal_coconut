@@ -55,7 +55,7 @@ object Net {
             else listOf("$mark$name", "  ${a.bssid}", "  ${a.dbm} dBm  ch ${channel(a.mhz)}  ${band(a.mhz)} GHz  ${security(a.caps)}")
         }
         val head = if (wide) listOf("  %-28s %-17s %3s %-3s %4s  %s".format("NAME", "BSSID", "CH", "GHz", "dBm", "SECURITY")) else emptyList()
-        return head + rows + "${all.size} access points$age. * is yours."
+        return head + rows + "${all.size} ${if (all.size == 1) "network" else "networks"}$age. * is yours."
     }
 
     fun ipv4(text: String): Long? {
